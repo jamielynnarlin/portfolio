@@ -17,6 +17,9 @@ import MobileTaskTrackerPOCaseStudy from './pages/MobileTaskTrackerPOCaseStudy'
 import RestaurantPortalPOCaseStudy from './pages/RestaurantPortalPOCaseStudy'
 import DocumentReviewCaseStudy from './pages/DocumentReviewCaseStudy'
 import POCaseStudy from './pages/POCaseStudy'
+import AIIntakeCaseStudy from './pages/AIIntakeCaseStudy'
+import IntakeDemo from './pages/IntakeDemo'
+import IdeaPipeline from './pages/IdeaPipeline'
 import Resume from './pages/Resume'
 import Skills from './pages/Skills'
 import ChatWidget from './components/ChatWidget'
@@ -64,6 +67,7 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
         <Route path="/projects" element={<PageWrapper><Projects /></PageWrapper>} />
+        <Route path="/projects/ai-intake-prioritization" element={<PageWrapper><AIIntakeCaseStudy /></PageWrapper>} />
         <Route path="/projects/enterprise-designops-transformation" element={<PageWrapper><DesignOpsPOCaseStudy /></PageWrapper>} />
         <Route path="/projects/mobile-task-tracker" element={<PageWrapper><MobileTaskTrackerPOCaseStudy /></PageWrapper>} />
         <Route path="/projects/restaurant-portal-redesign" element={<PageWrapper><RestaurantPortalPOCaseStudy /></PageWrapper>} />
@@ -73,6 +77,8 @@ function AnimatedRoutes() {
         )}
         <Route path="/projects/:slug" element={<PageWrapper><CaseStudy /></PageWrapper>} />
         <Route path="/prototypes" element={<PageWrapper><Prototypes /></PageWrapper>} />
+        <Route path="/prototypes/idea-lab" element={<IntakeDemo />} />
+        <Route path="/prototypes/idea-pipeline" element={<IdeaPipeline />} />
         <Route path="/prototypes/:id" element={<PageWrapper><PrototypeView /></PageWrapper>} />
         <Route path="/skills" element={<PageWrapper><Skills /></PageWrapper>} />
         {import.meta.env.DEV && (
@@ -90,15 +96,18 @@ function AnimatedRoutes() {
 }
 
 function App() {
+  const location = useLocation()
+  const isStandalone = ['/prototypes/idea-lab', '/prototypes/idea-pipeline', '/prototypes/ediscovery-ai', '/prototypes/restaurant-dashboard', '/prototypes/investigation-platform'].includes(location.pathname)
+
   return (
     <div className="flex flex-col min-h-screen">
       <ScrollToTop />
-      <Navbar />
+      {!isStandalone && <Navbar />}
       <main className="flex-grow">
         <AnimatedRoutes />
       </main>
-      <Footer />
-      <ChatWidget />
+      {!isStandalone && <Footer />}
+      {!isStandalone && <ChatWidget />}
     </div>
   )
 }

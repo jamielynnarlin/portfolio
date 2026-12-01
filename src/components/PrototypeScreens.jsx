@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { answerReviewPrompt, documentsForScope, evidenceChronology, qualityControlMetrics, reviewPrompts } from '../data/eDiscoveryDemo'
 
 // Shared styles
 const colors = {
@@ -1381,7 +1382,7 @@ function EDiscoverySidebar({ activeView, onNavigate, highlightItem = null }) {
       </div>
 
       {/* Settings */}
-      <button className="w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 hover:bg-slate-800">
+      <button aria-label="Review settings" onClick={() => onNavigate('params')} className="w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 hover:bg-slate-800">
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -1392,7 +1393,24 @@ function EDiscoverySidebar({ activeView, onNavigate, highlightItem = null }) {
 }
 
 // AI Chat Drawer Component
-function AIChatDrawer({ isOpen, onClose }) {
+function AIChatDrawer({ isOpen, onClose, scope, onAsk, onOpenSource, onConfirmFlags }) {
+  const [query, setQuery] = useState('')
+  const [messages, setMessages] = useState([])
+  const messagesRef = useRef(null)
+  useEffect(() => {
+    if (messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight
+  }, [messages, isOpen])
+  function ask(text) {
+    const trimmed = text.trim()
+    if (!trimmed) return
+    const answer = onAsk(trimmed)
+    setMessages(current => [...current, { query: trimmed, ...answer, confirmed: false }])
+    setQuery('')
+  }
+  function send(event) {
+    event.preventDefault()
+    ask(query)
+  }
   if (!isOpen) return null
   
   return (
@@ -1406,14 +1424,14 @@ function AIChatDrawer({ isOpen, onClose }) {
           </div>
           <span className="text-sm font-semibold text-white">AI Co-Pilot</span>
         </div>
-        <button onClick={onClose} className="p-1 hover:bg-slate-800 rounded">
+        <button aria-label="Close AI Co-Pilot" onClick={onClose} className="p-1 hover:bg-slate-800 rounded">
           <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div ref={messagesRef} className="flex-1 overflow-y-auto p-4 space-y-3">
         <div className="flex gap-2">
           <div className="w-6 h-6 bg-gradient-to-r from-violet-500 to-indigo-500 rounded flex items-center justify-center flex-shrink-0">
             <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 24 24">
@@ -1421,32 +1439,61 @@ function AIChatDrawer({ isOpen, onClose }) {
             </svg>
           </div>
           <div className="flex-1 bg-slate-800/50 rounded-lg p-3">
-            <p className="text-xs text-slate-300">How can I help with your review? Try:</p>
-            <ul className="mt-2 space-y-1 text-xs text-slate-400">
-              <li>• "Find all emails mentioning Q4 revenue"</li>
-              <li>• "Show privileged communications"</li>
-              <li>• "Flag documents with high urgency"</li>
-            </ul>
+            <p className="text-xs text-slate-300">Search {scope === 'subset' ? 'the subset' : 'the review results'} or try a question:</p>
+            <div className="mt-2 space-y-2">{reviewPrompts.map(prompt => <button key={prompt} onClick={() => ask(prompt)} className="block text-left text-xs text-teal-300 underline">{prompt}</button>)}</div>
           </div>
         </div>
+        {messages.map((message, index) => <div key={index} className="space-y-2 text-xs text-slate-300">
+          <p className="rounded-lg bg-slate-800 p-2 text-white">{message.query}</p>
+          <div className="rounded-lg bg-slate-800/50 p-3">
+            {message.kind === 'unsupported' ? <p>I can help with the example questions above. Try one of those, or rephrase your request.</p> : <>
+              <p>{message.documents.length ? `${message.documents.length} ${message.documents.length === 1 ? 'document matches' : 'documents match'} in ${message.scope === 'subset' ? 'the subset' : 'review results'}.` : `No documents match in ${message.scope === 'subset' ? 'the subset' : 'review results'}.`}</p>
+              {message.kind === 'proposal' && message.documents.length > 0 && <p className="mt-2">Review the sources before confirming these flags.</p>}
+              <ul className="mt-2 space-y-2">{message.documents.map(doc => <li key={doc.id}><button onClick={() => onOpenSource(doc)} className="text-left text-teal-300 underline" aria-label={`View source: ${doc.title}`}>{doc.title}</button><p className="mt-1 text-slate-400">{doc.rationale}</p></li>)}</ul>
+              {message.kind === 'proposal' && message.documents.length > 0 && <button disabled={message.confirmed} onClick={() => { onConfirmFlags(message.documents.map(doc => doc.id)); setMessages(current => current.map((item, i) => i === index ? { ...item, confirmed: true } : item)) }} className="mt-3 rounded bg-teal-500 px-3 py-2 font-semibold text-slate-900 disabled:opacity-60">{message.confirmed ? 'Flags confirmed' : 'Confirm flags'}</button>}
+            </>}
+          </div>
+        </div>)}
       </div>
       
       <div className="p-3 border-t border-slate-700">
-        <div className="flex gap-2">
+        <form className="flex gap-2" onSubmit={send}>
           <input 
             type="text" 
+            aria-label="Ask the review assistant"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
             placeholder="Ask AI to filter or analyze..." 
             className="flex-1 bg-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 border border-slate-700"
           />
-          <button className="px-3 py-2 bg-teal-500 rounded-lg">
+          <button aria-label="Send question" disabled={!query.trim()} className="px-3 py-2 bg-teal-500 rounded-lg">
             <svg className="w-4 h-4 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
             </svg>
           </button>
-        </div>
+        </form>
       </div>
     </div>
   )
+}
+
+function ReviewSourceDialog({ document, onClose }) {
+  const dialogRef = useRef(null)
+  useEffect(() => {
+    if (document) dialogRef.current?.showModal()
+  }, [document])
+  return <dialog ref={dialogRef} onClose={onClose} aria-labelledby="review-source-title" className="w-full max-w-lg rounded-xl border border-slate-700 bg-slate-900 p-6 text-white shadow-2xl backdrop:bg-black/70">
+    {document && <>
+      <div className="flex items-start justify-between gap-4">
+        <div><p className="text-xs text-teal-300">{document.id} · {document.type}</p><h2 id="review-source-title" className="mt-1 text-lg font-semibold">{document.title}</h2></div>
+        <button onClick={() => dialogRef.current.close()} className="rounded px-2 py-1 text-sm text-slate-300 hover:bg-slate-800" aria-label="Close source">Close</button>
+      </div>
+      <p className="mt-2 text-sm text-slate-400">{document.from}</p>
+      <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">Source excerpt</h3>
+      <blockquote className="mt-2 border-l-2 border-teal-400 pl-4 text-sm leading-relaxed text-slate-200">{document.excerpt}</blockquote>
+      <p className="mt-4 text-sm text-slate-400">{document.rationale}</p>
+    </>}
+  </dialog>
 }
 
 // Screen 1: Early Case Assessment (ECA) Dashboard with Concept Map
@@ -1733,14 +1780,15 @@ function CollapsiblePanel({ title, badge, defaultOpen = true, children }) {
 
 export function EDiscoveryDashboard({ onNavigate, onOpenAI, highlightNext = false }) {
   const [brushRange, setBrushRange] = useState(null)
+  const [selectedContext, setSelectedContext] = useState('')
 
   // Concept clusters with activity ranges (bar indices 0-29 they're most active in)
   const allClusters = useMemo(() => [
-    { id: 1, label: 'Financial Disclosures', size: 45, x: 25, y: 30, color: 'from-teal-400 to-cyan-400', docs: 1234, activeRange: [0, 20] },
-    { id: 2, label: 'Executive Comms', size: 35, x: 55, y: 25, color: 'from-violet-400 to-indigo-400', docs: 892, activeRange: [5, 25] },
-    { id: 3, label: 'Audit Reports', size: 28, x: 70, y: 55, color: 'from-amber-400 to-orange-400', docs: 456, activeRange: [10, 29] },
-    { id: 4, label: 'Legal Holds', size: 22, x: 20, y: 65, color: 'from-rose-400 to-pink-400', docs: 234, activeRange: [0, 12] },
-    { id: 5, label: 'Board Minutes', size: 18, x: 45, y: 70, color: 'from-emerald-400 to-green-400', docs: 189, activeRange: [8, 18] },
+    { id: 1, label: 'Financial Disclosures', size: 48, x: 25, y: 30, color: 'from-teal-400 to-cyan-400', docs: 1234, activeRange: [0, 20] },
+    { id: 2, label: 'Executive Comms', size: 45, x: 55, y: 25, color: 'from-violet-400 to-indigo-400', docs: 892, activeRange: [5, 25] },
+    { id: 3, label: 'Audit Reports', size: 42, x: 70, y: 55, color: 'from-amber-400 to-orange-400', docs: 456, activeRange: [10, 29] },
+    { id: 4, label: 'Legal Holds', size: 39, x: 20, y: 65, color: 'from-rose-400 to-pink-400', docs: 234, activeRange: [0, 12] },
+    { id: 5, label: 'Board Minutes', size: 36, x: 45, y: 70, color: 'from-emerald-400 to-green-400', docs: 189, activeRange: [8, 18] },
   ], [])
 
   const allEntities = useMemo(() => [
@@ -1829,8 +1877,10 @@ export function EDiscoveryDashboard({ onNavigate, onOpenAI, highlightNext = fals
                   {/* Concept clusters */}
                   <AnimatePresence>
                   {conceptClusters.map((cluster) => (
-                    <motion.div
+                    <motion.button
                       key={cluster.id}
+                      onClick={() => setSelectedContext(`${cluster.label}: ${cluster.docs.toLocaleString()} documents`)}
+                      aria-label={`${cluster.label}: ${cluster.docs} documents`}
                       initial={{ opacity: 0, scale: 0.6 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.6 }}
@@ -1842,15 +1892,16 @@ export function EDiscoveryDashboard({ onNavigate, onOpenAI, highlightNext = fals
                         className={`bg-gradient-to-br ${cluster.color} rounded-full flex items-center justify-center opacity-80 group-hover:opacity-100 transition-all group-hover:scale-110`}
                         style={{ width: `${cluster.size}px`, height: `${cluster.size}px` }}
                       >
-                        <span className="text-[8px] font-bold text-slate-900">{cluster.docs}</span>
+                        <span className="text-[8px] leading-none font-bold text-slate-900">{cluster.docs}</span>
                       </div>
                       <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 whitespace-nowrap">
                         <span className="text-[9px] text-slate-400 group-hover:text-white">{cluster.label}</span>
                       </div>
-                    </motion.div>
+                    </motion.button>
                   ))}
                   </AnimatePresence>
                 </div>
+                {selectedContext && <p role="status" className="px-4 pb-2 text-xs text-slate-300">{selectedContext}</p>}
               </CollapsiblePanel>
 
               {/* Sentiment Brush - always visible since it drives filtering */}
@@ -1882,13 +1933,14 @@ export function EDiscoveryDashboard({ onNavigate, onOpenAI, highlightNext = fals
                 <div className="px-2 pb-2 space-y-2">
                   <AnimatePresence>
                   {entities.map((entity, i) => (
-                    <motion.div
+                    <motion.button
                       key={entity.name}
+                      onClick={() => setSelectedContext(`${entity.name}: ${entity.role}, ${entity.mentions} mentions`)}
                       initial={{ opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
                       transition={{ duration: 0.25, delay: i * 0.05 }}
-                      className="bg-slate-800/50 rounded-lg p-2 hover:bg-slate-800 cursor-pointer transition-colors"
+                      className="w-full text-left bg-slate-800/50 rounded-lg p-2 hover:bg-slate-800 cursor-pointer transition-colors"
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[10px] font-medium text-white">{entity.name}</span>
@@ -1902,7 +1954,7 @@ export function EDiscoveryDashboard({ onNavigate, onOpenAI, highlightNext = fals
                         <span className="text-slate-500">{entity.role}</span>
                         <span className="text-slate-400">{entity.mentions} mentions</span>
                       </div>
-                    </motion.div>
+                    </motion.button>
                   ))}
                   </AnimatePresence>
                   {brushRange && entities.length === 0 && (
@@ -1937,8 +1989,13 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
   const [exclusions, setExclusions] = useState([])
   const [showSubsetTooltip, setShowSubsetTooltip] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [history, setHistory] = useState([])
+  const [showHistory, setShowHistory] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState('sec')
+  const [searchMode, setSearchMode] = useState('hybrid')
 
   const templateProtocol = `Find all documents that discuss revenue recognition timing, Q4 financial results, or communications with external auditors.\n\nExclude routine operational emails unless they mention "board", "audit committee", or any executive by name.\n\nFlag as privileged any communication involving legal counsel or marked "Attorney-Client Privilege".`
+  const booleanProtocol = `("revenue recognition" OR "Q4 financial results" OR "external auditor") AND NOT ("marketing newsletter" OR "calendar invite" OR "automated alert")\n\nPRIVILEGE: ("attorney-client" OR "work product" OR ("general counsel" W/25 "board"))`
 
   // ECA context data
   const ecaEntities = [
@@ -1981,16 +2038,30 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
 
   const templates = [
     { id: 'sec', name: 'SEC Investigation', description: 'Revenue recognition, executive comms, audit oversight', icon: '🏛️', available: true },
-    { id: 'contract', name: 'Contract Disputes', description: 'Breach of contract, amendment discussions', icon: '📋', available: false },
-    { id: 'employment', name: 'Employment Claims', description: 'HR comms, performance reviews, termination', icon: '👥', available: false },
+    { id: 'contract', name: 'Contract Disputes', description: 'Breach of contract, amendment discussions', icon: '📋', available: true },
+    { id: 'employment', name: 'Employment Claims', description: 'HR comms, performance reviews, termination', icon: '👥', available: true },
   ]
 
-  const loadTemplate = () => {
-    setProtocolText(templateProtocol)
+  const loadTemplate = (id = selectedTemplate) => {
+    if (protocolText.trim()) setHistory(current => [...current, protocolText])
+    const text = searchMode === 'boolean'
+      ? id === 'contract'
+        ? `("contract terms" OR "amendment" OR "alleged breach") AND NOT "marketing newsletter"\n\nPRIVILEGE: ("attorney-client" OR "work product" OR ("general counsel" W/25 "contract"))`
+        : id === 'employment'
+          ? `("employment decision" OR "performance review" OR "termination") AND NOT "calendar invite"\n\nPRIVILEGE: ("attorney-client" OR "work product" OR ("general counsel" W/25 "employment"))`
+          : booleanProtocol
+      : id === 'contract'
+        ? 'Find documents discussing contract terms, amendments, and alleged breaches. Flag communications with legal counsel.'
+        : id === 'employment'
+          ? 'Find documents discussing employment decisions, performance reviews, and termination. Flag communications with legal counsel.'
+          : templateProtocol
+    setSelectedTemplate(id)
+    setProtocolText(text)
     setTemplateLoaded(true)
   }
 
   const resetProtocol = () => {
+    if (protocolText.trim()) setHistory(current => [...current, protocolText])
     setProtocolText('')
     setTemplateLoaded(false)
     setAddedCriteria([])
@@ -2023,6 +2094,7 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
   const toggleExclusion = (excl) => {
     if (exclusions.includes(excl)) {
       setExclusions(prev => prev.filter(e => e !== excl))
+      setProtocolText(prev => prev.replace(`\nExclude: ${excl}.`, ''))
     } else {
       setExclusions(prev => [...prev, excl])
       setProtocolText(prev => prev + `\nExclude: ${excl}.`)
@@ -2099,7 +2171,7 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
                   <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  Auto-saved
+                  Saved in session
                 </span>
               </>
             )}
@@ -2123,6 +2195,8 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
             initial={false}
             animate={{ width: drawerOpen ? 220 : 0 }}
             transition={{ duration: 0.25, ease: 'easeInOut' }}
+            inert={drawerOpen ? undefined : ''}
+            aria-hidden={!drawerOpen}
             className="overflow-hidden flex-shrink-0 border-r border-slate-800 bg-slate-900/50"
           >
             <div className="w-[220px] h-full overflow-y-auto">
@@ -2202,15 +2276,49 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
               <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-shrink-0">
                 <div>
                   <h3 className="text-[11px] font-medium text-white">Review Instructions</h3>
-                  <p className="text-[9px] text-slate-500">Describe what documents to find, include, exclude, and flag</p>
+                  <p className="text-[9px] text-slate-500">
+                    {searchMode === 'boolean'
+                      ? 'Exact terms and exclusions create a repeatable defensible baseline'
+                      : searchMode === 'semantic'
+                        ? 'Conceptual language expands discovery beyond known vocabulary'
+                        : 'Boolean precision establishes the baseline; AI expands semantic matches'}
+                  </p>
                 </div>
-                {templateLoaded && (
-                  <div className="flex items-center gap-2">
-                    <button className="px-2 py-1 bg-slate-800 rounded text-[9px] text-slate-400 hover:text-white transition-colors">
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-lg border border-slate-700 bg-slate-950 p-0.5" aria-label="Search strategy">
+                    {[
+                      { id: 'boolean', label: 'Boolean' },
+                      { id: 'hybrid', label: 'Hybrid' },
+                      { id: 'semantic', label: 'Semantic' },
+                    ].map(mode => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        aria-pressed={searchMode === mode.id}
+                        onClick={() => {
+                          setSearchMode(mode.id)
+                          if (templateLoaded) {
+                            setHistory(current => [...current, protocolText])
+                            setProtocolText(mode.id === 'boolean' ? booleanProtocol : templateProtocol)
+                          }
+                        }}
+                        className={`px-2 py-1 text-[8px] font-medium rounded-md transition-colors ${
+                          searchMode === mode.id
+                            ? 'bg-teal-500 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                  {templateLoaded && (
+                    <>
+                    <button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)} className="px-2 py-1 bg-slate-800 rounded text-[9px] text-slate-400 hover:text-white transition-colors">
                       History
                     </button>
                     <button 
-                      onClick={loadTemplate}
+                      onClick={() => loadTemplate()}
                       className="px-2 py-1 bg-slate-800 rounded text-[9px] text-slate-400 hover:text-white transition-colors"
                     >
                       Reset to Template
@@ -2221,13 +2329,15 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
                     >
                       Clear All
                     </button>
-                  </div>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
               
               <div className="flex-1 p-4 flex flex-col min-h-0">
+                {showHistory && <div className="mb-2 text-xs text-slate-300">{history.length ? <button onClick={() => { setProtocolText(history[history.length - 1]); setShowHistory(false) }} className="text-teal-300 underline">Restore previous version</button> : 'No previous versions yet.'}</div>}
                 {/* Semantic Expansion Pills */}
-                {activeExpansions.length > 0 && (
+                {searchMode !== 'boolean' && activeExpansions.length > 0 && (
                   <div className="mb-3 flex flex-wrap gap-1.5 flex-shrink-0">
                     {activeExpansions.map((exp) => (
                       <motion.div
@@ -2271,12 +2381,13 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
 
                 <textarea
                   value={protocolText}
-                  onChange={(e) => { setProtocolText(e.target.value); if (!templateLoaded) setTemplateLoaded(true) }}
-                  onFocus={() => { if (!templateLoaded) loadTemplate() }}
+                  onChange={(e) => { setProtocolText(e.target.value); setTemplateLoaded(Boolean(e.target.value.trim())) }}
                   className={`w-full flex-1 bg-slate-950 rounded-lg p-4 text-[12px] text-slate-200 leading-relaxed border focus:border-teal-500/50 focus:outline-none resize-none font-mono min-h-0 ${
                     templateLoaded ? 'border-slate-800' : 'border-dashed border-slate-700'
                   }`}
-                  placeholder={"Write your review protocol in plain English...\n\nExample: \"Find all documents discussing revenue\nrecognition timing or communications with\nexternal auditors. Exclude routine emails\nunless they mention the audit committee.\""}
+                  placeholder={searchMode === 'boolean'
+                    ? 'Build a repeatable Boolean baseline...\n\nExample: ("revenue recognition" OR "Q4 results")\nAND NOT ("marketing newsletter" OR "calendar invite")'
+                    : 'Write your review protocol in plain English...\n\nExample: "Find all documents discussing revenue\nrecognition timing or communications with\nexternal auditors. Exclude routine emails\nunless they mention the audit committee."'}
                 />
 
                 {/* Template Selection */}
@@ -2292,7 +2403,8 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
                       {templates.map((tmpl) => (
                         <button
                           key={tmpl.id}
-                          onClick={tmpl.available ? loadTemplate : undefined}
+                          onClick={() => loadTemplate(tmpl.id)}
+                          disabled={!tmpl.available}
                           className={`relative p-2.5 rounded-lg border text-left transition-all overflow-hidden ${
                             tmpl.available 
                               ? 'bg-slate-800/50 border-teal-500/30 hover:border-teal-500/60 hover:bg-slate-800 cursor-pointer group' 
@@ -2330,7 +2442,11 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
                         <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M12 2L13.09 8.26L19 7L14.74 11.27L21 12L14.74 12.73L19 17L13.09 15.74L12 22L10.91 15.74L5 17L9.26 12.73L3 12L9.26 11.27L5 7L10.91 8.26L12 2Z"/>
                         </svg>
-                        AI parsing active
+                        {searchMode === 'boolean'
+                          ? 'Boolean baseline active'
+                          : searchMode === 'semantic'
+                            ? 'Semantic expansion active'
+                            : 'Hybrid search active'}
                       </span>
                       {exclusions.length > 0 && (
                         <>
@@ -2487,21 +2603,16 @@ export function EDiscoveryReviewQueue({ onNavigate, onOpenAI, highlightNext = fa
   )
 }
 // Screen 3: Subset Test Results
-export function EDiscoverySubsetResults({ onNavigate, onOpenAI, highlightNext = false }) {
+export function EDiscoverySubsetResults({ onNavigate, onOpenAI, highlightNext = false, filter, onClearFilter, flaggedIds = [], onOpenSource }) {
+  const [qcResolved, setQcResolved] = useState([])
   const performanceMetrics = [
     { label: 'Precision', value: '94.2%', description: 'Relevant docs correctly identified', color: 'text-teal-400', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
     { label: 'Recall', value: '91.8%', description: 'All relevant docs captured', color: 'text-cyan-400', icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
     { label: 'F1 Score', value: '0.93', description: 'Overall protocol accuracy', color: 'text-violet-400', icon: 'M13 10V3L4 14h7v7l9-11h-7z' },
   ]
 
-  const sampleResults = [
-    { id: 1, title: 'RE: Q4 Revenue Discussion', type: 'Email', from: 'J. Martinez, CFO', relevance: 96, finding: 'Revenue recognition timing, executive communication', rationale: 'Discusses revised recognition schedule and Q4 cutoff with CFO', tags: ['Revenue', 'Q4'], hot: true },
-    { id: 2, title: 'Board Meeting Minutes - Nov 2024', type: 'Minutes', from: 'Board Secretary', relevance: 92, finding: 'Board-level financial oversight, audit committee', rationale: 'References audit committee review of Q4 revenue projections', tags: ['Board', 'Audit'], hot: false },
-    { id: 3, title: 'FW: Auditor Concerns on Recognition', type: 'Email', from: 'External Auditor', relevance: 94, finding: 'External auditor communications, timing concerns', rationale: 'Direct discussion of auditor concerns about revenue recognition', tags: ['Auditor', 'Revenue'], hot: true },
-    { id: 4, title: 'Draft: Year-End Financial Summary', type: 'Report', from: 'Finance Team', relevance: 87, finding: 'Q4 financial results compilation', rationale: 'Comprehensive Q4 financial data, primarily operational metrics', tags: ['Financial', 'Q4'], hot: false },
-    { id: 5, title: 'Audit Committee Brief - Q3/Q4', type: 'Memo', from: 'S. Chen, Gen. Counsel', relevance: 91, finding: 'Audit committee communications, quarterly review', rationale: 'Committee briefing on financial statement preparation concerns', tags: ['Audit', 'Committee'], hot: false },
-    { id: 6, title: 'RE: Engagement Letter - Outside Counsel', type: 'Email', from: 'Legal Dept', relevance: 89, finding: 'Legal counsel communication', rationale: 'Attorney-client privileged communication regarding SEC inquiry', tags: ['Privileged', 'Legal'], privileged: true, hot: false },
-  ]
+  const allResults = documentsForScope('subset')
+  const sampleResults = filter ? allResults.filter(doc => filter.ids.includes(doc.id)) : allResults
 
   const getRelevanceColor = (score) => {
     if (score >= 93) return 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30'
@@ -2569,16 +2680,37 @@ export function EDiscoverySubsetResults({ onNavigate, onOpenAI, highlightNext = 
           </div>
         </div>
 
+        <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-900/30">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold text-white">Quality Control Review</p>
+              <p className="text-[9px] text-slate-500">Compare AI decisions against labeled documents before full-corpus production.</p>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {qualityControlMetrics.map(metric => <div key={metric.label} className="rounded border border-slate-700/50 bg-slate-800/40 px-2 py-1.5 text-center"><p className="text-xs font-bold text-slate-200">{metric.value}</p><p className="text-[8px] text-slate-500">{metric.label}</p></div>)}
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            {[
+              { id: 'agree', label: 'Record agreement', count: 46 },
+              { id: 'missed', label: 'Add missed review', count: 3 },
+              { id: 'correct', label: 'Accept correction', count: 1 },
+            ].map(item => <button key={item.id} aria-pressed={qcResolved.includes(item.id)} onClick={() => setQcResolved(current => current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])} className={`rounded border px-2 py-1 text-[9px] ${qcResolved.includes(item.id) ? 'border-teal-500/40 bg-teal-500/15 text-teal-300' : 'border-slate-700 text-slate-400'}`}>{qcResolved.includes(item.id) ? 'Recorded' : item.label} · {item.count}</button>)}
+          </div>
+        </div>
+
         {/* Sample Document Cards */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-[10px] text-slate-400 font-medium">Sample Documents • Showing 6 of 94 matched</p>
+            <p className="text-[10px] text-slate-400 font-medium">Sample Documents • Showing {sampleResults.length} of {allResults.length}{filter && ` · ${filter.label}`}</p>
             <div className="flex items-center gap-3 text-[9px]">
-              <span className="flex items-center gap-1 text-teal-400"><span className="w-1.5 h-1.5 bg-teal-400 rounded-full inline-block" /> 94 Relevant</span>
+              <span className="text-slate-500">Overall test:</span><span className="flex items-center gap-1 text-teal-400"><span className="w-1.5 h-1.5 bg-teal-400 rounded-full inline-block" /> 94 Relevant</span>
               <span className="flex items-center gap-1 text-amber-400"><span className="w-1.5 h-1.5 bg-amber-400 rounded-full inline-block" /> 8 Privileged</span>
               <span className="flex items-center gap-1 text-rose-400"><span className="w-1.5 h-1.5 bg-rose-400 rounded-full inline-block" /> 4 Hot</span>
             </div>
           </div>
+          {filter && <button onClick={onClearFilter} className="mb-3 text-xs text-teal-300 underline">Clear co-pilot filter</button>}
+          {!sampleResults.length && <p className="mb-3 text-xs text-slate-400">No sample documents match this filter.</p>}
           <div className="grid grid-cols-2 gap-2.5">
             {sampleResults.map((doc) => (
               <div 
@@ -2602,7 +2734,9 @@ export function EDiscoverySubsetResults({ onNavigate, onOpenAI, highlightNext = 
                 </div>
                 <p className="text-[9px] text-slate-300 leading-relaxed mb-1.5">{doc.finding}</p>
                 <p className="text-[8px] text-slate-500 italic leading-relaxed mb-2">{doc.rationale}</p>
+                {onOpenSource && <button onClick={() => onOpenSource(doc)} className="mb-2 text-xs text-teal-300 underline" aria-label={`View source: ${doc.title}`}>View source</button>}
                 <div className="flex items-center gap-1.5">
+                  {flaggedIds.includes(doc.id) && <span className="px-1.5 py-0.5 bg-violet-500/20 text-violet-300 text-[8px] rounded">Flagged for review</span>}
                   {doc.hot && (
                     <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[8px] rounded font-medium">Hot</span>
                   )}
@@ -2656,7 +2790,11 @@ export function EDiscoverySubsetResults({ onNavigate, onOpenAI, highlightNext = 
 }
 
 // Screen 4: Full Corpus Review Results Dashboard
-export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
+export function EDiscoveryCorpusResults({ onNavigate, onOpenAI, filter, onClearFilter, flaggedIds = [], onOpenSource }) {
+  const [productionStarted, setProductionStarted] = useState(false)
+  const [activeReviewView, setActiveReviewView] = useState('results')
+  const [privilegeDecisions, setPrivilegeDecisions] = useState({})
+  const [redactionDecisions, setRedactionDecisions] = useState({})
   const corpusStats = [
     { label: 'Relevant', value: '4,847', pct: '10.0%', color: 'text-teal-400', gradient: 'from-teal-500/20 to-cyan-500/20', borderColor: 'border-teal-500/30', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
     { label: 'Not Relevant', value: '43,005', pct: '89.1%', color: 'text-slate-400', gradient: 'from-slate-800/50 to-slate-700/50', borderColor: 'border-slate-700/50', icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z' },
@@ -2672,16 +2810,8 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
     { range: '75-79%', count: 409, pct: 9 },
   ]
 
-  const corpusResults = [
-    { id: 1, bates: 'NEXUS000234', title: 'RE: Q4 Revenue Discussion', type: 'Email', from: 'J. Martinez, CFO', relevance: 96, finding: 'Revenue recognition timing', rationale: 'Discusses revised recognition schedule and Q4 cutoff timing with executive leadership', classification: 'Responsive', hot: true },
-    { id: 2, bates: 'NEXUS000456', title: 'Audit Committee Brief - Q3/Q4', type: 'Memo', from: 'S. Chen, Gen. Counsel', relevance: 93, finding: 'Audit committee oversight', rationale: 'Committee briefing on Q4 financial statement preparation and auditor concerns', classification: 'Responsive', hot: false },
-    { id: 3, bates: 'NEXUS000789', title: 'FW: Auditor Concerns on Recognition', type: 'Email', from: 'External Auditor', relevance: 94, finding: 'External auditor communications', rationale: 'Direct auditor concerns about revenue recognition practices and timing decisions', classification: 'Responsive', hot: true },
-    { id: 4, bates: 'NEXUS001012', title: 'Board Meeting Minutes - Nov 2024', type: 'Minutes', from: 'Board Secretary', relevance: 91, finding: 'Board financial oversight', rationale: 'Board-level discussion of Q4 projections and audit committee recommendations', classification: 'Responsive', hot: false },
-    { id: 5, bates: 'NEXUS001234', title: 'CEO-CFO Exchange: Forward Guidance', type: 'Email', from: 'CEO to CFO', relevance: 95, finding: 'Executive financial comms', rationale: 'Forward guidance discussion between executives pre-earnings announcement', classification: 'Responsive', hot: true },
-    { id: 6, bates: 'NEXUS001567', title: 'Draft: Year-End Financial Summary', type: 'Report', from: 'Finance Team', relevance: 87, finding: 'Q4 financial compilation', rationale: 'Comprehensive Q4 financial data with operational metrics and variance analysis', classification: 'Responsive', hot: false },
-    { id: 7, bates: 'NEXUS001890', title: 'Legal Hold Notice - SEC Inquiry', type: 'Memo', from: 'S. Chen, Gen. Counsel', relevance: 88, finding: 'Legal counsel directive', rationale: 'Preservation notice from General Counsel regarding SEC document requests', classification: 'Privileged', privileged: true, hot: false },
-    { id: 8, bates: 'NEXUS002123', title: 'Merger Discussion: Acme Subsidiary', type: 'Email', from: 'VP Corp Dev', relevance: 76, finding: 'Potential M&A activity', rationale: 'Early-stage acquisition discussion with potential financial reporting implications', classification: 'Needs Review', hot: false },
-  ]
+  const allResults = documentsForScope('corpus')
+  const corpusResults = filter ? allResults.filter(doc => filter.ids.includes(doc.id)) : allResults
 
   const getRelevanceColor = (score) => {
     if (score >= 93) return 'text-emerald-400 bg-emerald-500/15'
@@ -2691,6 +2821,16 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
   }
 
   const getRelevanceBarWidth = (score) => `${Math.max(20, ((score - 70) / 30) * 100)}%`
+  function exportResults() {
+    const rows = [['Bates', 'Title', 'Type', 'Relevance', 'Classification'], ...corpusResults.map(doc => [doc.id, doc.title, doc.type, doc.relevance, doc.classification])]
+    const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'review-results.csv'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   return (
     <div className="h-full flex bg-slate-950 text-white">
@@ -2701,7 +2841,7 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
         <div className="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-800">
           <div>
             <h1 className="text-sm font-semibold text-white">Review Results</h1>
-            <p className="text-[10px] text-slate-400">Protocol applied to full corpus - 48,291 documents processed</p>
+            <p className="text-[10px] text-slate-400">Overall corpus - 48,291 documents processed</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-2 py-1 bg-emerald-500/20 text-emerald-400 text-[10px] rounded flex items-center gap-1">
@@ -2748,7 +2888,7 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
               {relevanceDistribution.map((band, i) => (
                 <div key={i} className="group relative flex flex-col items-center">
                   <div 
-                    className="w-8 bg-gradient-to-t from-teal-600 to-teal-400 rounded-t opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
+                    className="w-8 bg-gradient-to-t from-teal-600 to-teal-400 rounded-t opacity-80 hover:opacity-100 transition-opacity"
                     style={{ height: `${band.pct}%` }}
                   />
                   <div className="absolute -top-6 left-1/2 -translate-x-1/2 hidden group-hover:block bg-slate-800 px-1.5 py-0.5 rounded text-[8px] text-white whitespace-nowrap z-10 border border-slate-700">
@@ -2769,8 +2909,20 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
           </div>
         </div>
 
+        <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-800 bg-slate-900/40">
+          {[
+            { id: 'results', label: 'Results' },
+            { id: 'privilege', label: 'Privilege & Redaction' },
+            { id: 'timeline', label: 'Evidence Timeline' },
+          ].map(tab => <button key={tab.id} aria-pressed={activeReviewView === tab.id} onClick={() => setActiveReviewView(tab.id)} className={`rounded px-3 py-1.5 text-[10px] ${activeReviewView === tab.id ? 'bg-teal-500 text-slate-900 font-semibold' : 'text-slate-400 hover:bg-slate-800'}`}>{tab.label}</button>)}
+        </div>
+
         {/* Results Table */}
-        <div className="flex-1 overflow-y-auto">
+        {activeReviewView === 'results' && <div className="flex-1 overflow-y-auto">
+          <div className="px-4 py-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+            <span>Showing {corpusResults.length} of {allResults.length} sample documents{filter && ` · ${filter.label}`}</span>
+            {filter && <button onClick={onClearFilter} className="text-teal-300 underline">Clear co-pilot filter</button>}
+          </div>
           {/* Table Header */}
           <div className="sticky top-0 bg-slate-900/95 backdrop-blur px-4 py-2 border-b border-slate-700 text-[9px] font-medium text-slate-500 uppercase tracking-wider z-10">
             <div className="grid grid-cols-12 gap-2 items-center">
@@ -2793,7 +2945,7 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
               <div className="grid grid-cols-12 gap-2 items-center">
                 {/* Document */}
                 <div className="col-span-3 min-w-0">
-                  <p className="text-[10px] font-medium text-white truncate">{doc.title}</p>
+                  {onOpenSource ? <button onClick={() => onOpenSource(doc)} aria-label={`View source: ${doc.title}`} className="text-left text-[10px] font-medium text-teal-300 underline">{doc.title}</button> : <p className="text-[10px] font-medium text-white truncate">{doc.title}</p>}
                   <p className="text-[8px] text-slate-500">{doc.type} • {doc.from}</p>
                 </div>
                 
@@ -2811,7 +2963,8 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
                 <p className="col-span-3 text-[9px] text-slate-400 leading-relaxed italic">{doc.rationale}</p>
                 
                 {/* Status */}
-                <div className="col-span-2 flex justify-end">
+                <div className="col-span-2 flex flex-wrap gap-1 justify-end">
+                  {flaggedIds.includes(doc.id) && <span className="px-1.5 py-0.5 bg-violet-500/20 text-violet-300 text-[8px] rounded">Flagged for review</span>}
                   {doc.hot ? (
                     <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[8px] rounded font-medium flex items-center gap-0.5">
                       <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24">
@@ -2840,11 +2993,41 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
             </div>
           ))}
 
-          {/* Show More Indicator */}
-          <div className="px-4 py-3 text-center">
-            <p className="text-[9px] text-slate-600">Showing 8 of 4,847 relevant documents • Scroll or filter to explore more</p>
+          {!corpusResults.length && <p className="px-4 py-3 text-xs text-slate-400">No sample documents match this filter.</p>}
+        </div>}
+
+        {activeReviewView === 'privilege' && <div className="flex-1 overflow-y-auto px-4 py-3">
+          <div className="mb-3 flex items-center justify-between">
+            <div><p className="text-xs font-semibold text-white">Privilege and Redaction Review</p><p className="text-[9px] text-slate-500">AI recommendations remain subject to reviewer confirmation.</p></div>
+            <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[9px] text-amber-300">{allResults.filter(doc => doc.privileged).length} proposed privileged · 2 redaction candidates</span>
           </div>
-        </div>
+          <div className="space-y-2">
+            {allResults.filter(doc => doc.privileged).map(doc => (
+              <div key={doc.id} className="grid grid-cols-12 gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+                <div className="col-span-4"><button onClick={() => onOpenSource && onOpenSource(doc)} className="text-left text-[10px] font-semibold text-teal-300 underline" aria-label={`Review privilege source: ${doc.title}`}>{doc.title}</button><p className="mt-1 text-[8px] text-slate-500">{doc.id} · {doc.from}</p></div>
+                <div className="col-span-3"><p className="text-[9px] text-slate-300">Attorney-client communication</p><p className="mt-1 text-[8px] text-slate-500">Proposed basis: counsel participation</p></div>
+                <div className="col-span-3"><p className="text-[9px] text-slate-300">Redaction candidate</p><button aria-pressed={Boolean(redactionDecisions[doc.id])} onClick={() => setRedactionDecisions(current => ({ ...current, [doc.id]: current[doc.id] ? null : 'proposed' }))} className={`mt-1 rounded border px-2 py-1 text-[8px] ${redactionDecisions[doc.id] ? 'border-violet-500/40 bg-violet-500/15 text-violet-300' : 'border-slate-700 text-slate-400'}`}>{redactionDecisions[doc.id] ? 'Marked for redaction' : 'Mark redaction'}</button></div>
+                <div className="col-span-2 flex flex-col gap-1">
+                  {['Withhold', 'Override'].map(decision => <button key={decision} aria-pressed={privilegeDecisions[doc.id] === decision} onClick={() => setPrivilegeDecisions(current => ({ ...current, [doc.id]: decision }))} className={`rounded px-2 py-1 text-[8px] ${privilegeDecisions[doc.id] === decision ? 'bg-amber-400 text-slate-900 font-semibold' : 'border border-slate-700 text-slate-400'}`}>{decision}</button>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>}
+
+        {activeReviewView === 'timeline' && <div className="flex-1 overflow-y-auto px-4 py-4">
+          <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-semibold text-white">Evidence Chronology</p><p className="text-[9px] text-slate-500">Events are linked to source documents for reviewer verification.</p></div><span className="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[9px] text-rose-300">1 conflict to resolve</span></div>
+          <div className="relative ml-3 border-l border-slate-700 pl-5">
+            {evidenceChronology.map(event => <div key={event.id} className="relative mb-4">
+              <span className={`absolute -left-[27px] mt-1 h-3 w-3 rounded-full border-2 border-slate-950 ${event.conflict ? 'bg-rose-400' : 'bg-teal-400'}`} />
+              <div className="grid grid-cols-12 gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+                <div className="col-span-2"><p className="text-[9px] font-semibold text-slate-300">{event.dateLabel}</p>{event.conflict && <p className="mt-1 text-[8px] text-rose-300">Conflict</p>}</div>
+                <div className="col-span-5"><p className="text-[10px] font-semibold text-white">{event.title}</p><p className="mt-1 text-[9px] text-slate-400">{event.description}</p></div>
+                <div className="col-span-5"><button onClick={() => onOpenSource && onOpenSource(allResults.find(doc => doc.id === event.documentId) || { id: event.documentId, title: event.documentTitle, type: 'Source', from: 'Matter record', excerpt: event.description, rationale: 'Linked evidence entry.' })} className="text-left text-[9px] text-teal-300 underline" aria-label={`Open chronology source: ${event.documentTitle}`}>{event.documentTitle}</button><p className="mt-1 text-[8px] text-slate-500">{event.documentId}</p></div>
+              </div>
+            </div>)}
+          </div>
+        </div>}
 
         {/* Footer Actions */}
         <div className="bg-slate-900 px-4 py-3 border-t border-slate-800 flex items-center justify-between">
@@ -2867,17 +3050,18 @@ export function EDiscoveryCorpusResults({ onNavigate, onOpenAI }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button className="px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded text-[10px] text-slate-300 flex items-center gap-1.5 transition-colors">
+            {productionStarted && <span role="status" className="text-xs text-teal-300">Demo production started locally.</span>}
+            <button onClick={exportResults} className="px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded text-[10px] text-slate-300 flex items-center gap-1.5 transition-colors">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
               Export Results
             </button>
-            <button className="px-4 py-2 bg-teal-500 hover:bg-teal-400 rounded text-[10px] font-bold text-slate-900 flex items-center gap-1.5 transition-colors">
+            <button onClick={() => setProductionStarted(true)} disabled={productionStarted} className="px-4 py-2 bg-teal-500 hover:bg-teal-400 rounded text-[10px] font-bold text-slate-900 flex items-center gap-1.5 transition-colors">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              Begin Production
+              {productionStarted ? 'Production started (demo)' : 'Begin Production (demo)'}
             </button>
           </div>
         </div>
@@ -3346,8 +3530,12 @@ export function EDiscoveryReviewParams({ onNavigate, onOpenAI, highlightNext = f
 export function EDiscoveryApp({ currentScreen = 0, onScreenChange, showHotspots = false }) {
   const screenIds = ['eca', 'protocol', 'params', 'subset', 'results']
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false)
+  const [filters, setFilters] = useState({ subset: null, corpus: null })
+  const [flaggedIds, setFlaggedIds] = useState([])
+  const [selectedSource, setSelectedSource] = useState(null)
 
   const currentView = screenIds[currentScreen] || 'eca'
+  const scope = currentView === 'subset' ? 'subset' : 'corpus'
 
   const handleNavigate = (view) => {
     const index = screenIds.indexOf(view)
@@ -3356,57 +3544,93 @@ export function EDiscoveryApp({ currentScreen = 0, onScreenChange, showHotspots 
     }
   }
 
+  function askReviewAssistant(query) {
+    const answer = answerReviewPrompt(query, documentsForScope(scope))
+    if (answer.kind !== 'unsupported') {
+      setFilters(current => ({ ...current, [scope]: { label: answer.label, ids: answer.documents.map(doc => doc.id) } }))
+      handleNavigate(scope === 'subset' ? 'subset' : 'results')
+    }
+    return { ...answer, scope }
+  }
+
+  function clearFilter(scopeName) {
+    setFilters(current => ({ ...current, [scopeName]: null }))
+  }
+
   // Highlight the primary CTA on screens 0-2 to guide users through the flow
   const highlightNext = showHotspots && currentScreen < 3
 
   return (
     <div className="h-full relative">
-      {currentView === 'eca' && (
+      <div hidden={currentView !== 'eca'} className="h-full">
         <EDiscoveryDashboard 
           onNavigate={handleNavigate} 
           onOpenAI={() => setAiDrawerOpen(true)}
           highlightNext={highlightNext}
         />
-      )}
-      {currentView === 'protocol' && (
+      </div>
+      <div hidden={currentView !== 'protocol'} className="h-full">
         <EDiscoveryReviewQueue 
           onNavigate={handleNavigate} 
           onOpenAI={() => setAiDrawerOpen(true)}
           highlightNext={highlightNext}
         />
-      )}
-      {currentView === 'params' && (
+      </div>
+      <div hidden={currentView !== 'params'} className="h-full">
         <EDiscoveryReviewParams 
           onNavigate={handleNavigate} 
           onOpenAI={() => setAiDrawerOpen(true)}
           highlightNext={highlightNext}
         />
-      )}
-      {currentView === 'subset' && (
+      </div>
+      <div hidden={currentView !== 'subset'} className="h-full">
         <EDiscoverySubsetResults 
           onNavigate={handleNavigate} 
           onOpenAI={() => setAiDrawerOpen(true)}
           highlightNext={highlightNext}
+          filter={filters.subset}
+          onClearFilter={() => clearFilter('subset')}
+          flaggedIds={flaggedIds}
+          onOpenSource={setSelectedSource}
         />
-      )}
-      {currentView === 'results' && (
+      </div>
+      <div hidden={currentView !== 'results'} className="h-full">
         <EDiscoveryCorpusResults 
           onNavigate={handleNavigate} 
           onOpenAI={() => setAiDrawerOpen(true)} 
+          filter={filters.corpus}
+          onClearFilter={() => clearFilter('corpus')}
+          flaggedIds={flaggedIds}
+          onOpenSource={setSelectedSource}
         />
-      )}
+      </div>
       
-      <AIChatDrawer isOpen={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
+      <AIChatDrawer isOpen={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} scope={scope} onAsk={askReviewAssistant} onOpenSource={setSelectedSource} onConfirmFlags={ids => setFlaggedIds(current => [...new Set([...current, ...ids])])} />
+      <ReviewSourceDialog document={selectedSource} onClose={() => setSelectedSource(null)} />
     </div>
   )
 }
 
 // ===== Investigation Platform App =====
+function searchInvestigationDocuments(documents, query) {
+  const stopWords = new Set(['show', 'find', 'which', 'about', 'between', 'regarding', 'documents', 'document', 'communications', 'emails', 'the', 'and', 'for', 'with'])
+  const words = query.toLowerCase().match(/[a-z0-9]+/g)?.filter(word => word.length > 1 && !stopWords.has(word)) || []
+  if (!words.length) return documents
+  return documents.filter(doc => {
+    const text = `${doc.title} ${doc.type} ${doc.source} ${doc.excerpt}`.toLowerCase()
+    return words.some(word => text.includes(word))
+  })
+}
+
 export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
   const screenIds = ['search', 'results', 'verify']
   const [selectedDoc, setSelectedDoc] = useState(0)
   const [showDetail, setShowDetail] = useState(false)
   const [showContext, setShowContext] = useState(true)
+  const [query, setQuery] = useState('Show communications about revenue recognition in Q4')
+  const [flaggedDocs, setFlaggedDocs] = useState([])
+  const [confirmedDocs, setConfirmedDocs] = useState([])
+  const [reportDocs, setReportDocs] = useState([])
 
   const currentView = screenIds[currentScreen] || 'search'
 
@@ -3418,12 +3642,16 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
   }
 
   const documents = [
-    { id: 0, title: 'Q4 Revenue Memo', type: 'Email', date: 'Dec 15', relevancy: 98, source: 'CFO → CEO' },
-    { id: 1, title: 'Policy Update Draft', type: 'Document', date: 'Nov 28', relevancy: 94, source: 'Finance' },
-    { id: 2, title: 'Board Minutes Q4', type: 'Minutes', date: 'Dec 1', relevancy: 91, source: 'Board' },
-    { id: 3, title: 'Audit Committee Notes', type: 'Minutes', date: 'Dec 8', relevancy: 88, source: 'Audit' },
-    { id: 4, title: 'CFO Budget Review', type: 'Slides', date: 'Nov 15', relevancy: 84, source: 'Finance' },
+    { id: 0, title: 'Q4 Revenue Memo', type: 'Email', date: 'Dec 15', relevancy: 98, source: 'CFO → CEO', excerpt: 'I believe we should accelerate the recognition of revenue for this contract into Q4.' },
+    { id: 1, title: 'Policy Update Draft', type: 'Document', date: 'Nov 28', relevancy: 94, source: 'Finance', excerpt: 'The draft policy describes criteria for recognizing contract revenue.' },
+    { id: 2, title: 'Board Minutes Q4', type: 'Minutes', date: 'Dec 1', relevancy: 91, source: 'Board', excerpt: 'The board discussed the proposed revenue recognition criteria.' },
+    { id: 3, title: 'Audit Committee Notes', type: 'Minutes', date: 'Dec 8', relevancy: 88, source: 'Audit', excerpt: 'The audit committee noted questions about the timing of recognition.' },
+    { id: 4, title: 'CFO Budget Review', type: 'Slides', date: 'Nov 15', relevancy: 84, source: 'Finance', excerpt: 'The budget review summarizes the expected quarterly revenue.' },
   ]
+  const selected = documents.find(doc => doc.id === selectedDoc)
+  function toggleFlag() {
+    setFlaggedDocs(current => current.includes(selectedDoc) ? current.filter(id => id !== selectedDoc) : [...current, selectedDoc])
+  }
 
   return (
     <div className="h-full flex flex-col bg-slate-950 text-white">
@@ -3463,7 +3691,7 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
               >
                 Context
               </button>
-              <button className="px-2 py-1 bg-amber-500 text-slate-900 rounded text-[9px] font-semibold">Add to Report</button>
+              <button onClick={() => setReportDocs(current => current.includes(selectedDoc) ? current : [...current, selectedDoc])} disabled={reportDocs.includes(selectedDoc)} className="px-2 py-1 bg-amber-500 text-slate-900 rounded text-[9px] font-semibold">{reportDocs.includes(selectedDoc) ? 'Added to Report' : 'Add to Report'}</button>
             </>
           )}
         </div>
@@ -3472,7 +3700,7 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
       {/* Screen Content */}
       <div className="flex-1 min-h-0">
         {currentView === 'search' && (
-          <InvestigationSearchScreen onSearch={() => handleNavigate('results')} />
+          <InvestigationSearchScreen onSearch={text => { setQuery(text); const matches = searchInvestigationDocuments(documents, text); if (matches.length) setSelectedDoc(matches[0].id); handleNavigate('results') }} onDocuments={() => { setQuery(''); setSelectedDoc(0); handleNavigate('results') }} documents={documents} flaggedDocs={flaggedDocs} reportDocs={reportDocs} onOpenDocument={id => { setSelectedDoc(id); handleNavigate('verify') }} />
         )}
         {currentView === 'results' && (
           <InvestigationResultsScreen 
@@ -3481,6 +3709,9 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
             setSelectedDoc={setSelectedDoc}
             showDetail={showDetail}
             setShowDetail={setShowDetail}
+            query={query}
+            flagged={flaggedDocs.includes(selectedDoc)}
+            onFlag={toggleFlag}
             onViewSource={() => handleNavigate('verify')}
           />
         )}
@@ -3488,6 +3719,13 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
           <InvestigationVerifyScreen 
             showContext={showContext}
             setShowContext={setShowContext}
+            document={selected}
+            onBack={() => handleNavigate('results')}
+            onSelectDocument={setSelectedDoc}
+            onFlag={toggleFlag}
+            flagged={flaggedDocs.includes(selectedDoc)}
+            confirmed={confirmedDocs.includes(selectedDoc)}
+            onConfirm={() => setConfirmedDocs(current => current.includes(selectedDoc) ? current.filter(id => id !== selectedDoc) : [...current, selectedDoc])}
           />
         )}
       </div>
@@ -3496,31 +3734,34 @@ export function InvestigationApp({ currentScreen = 0, onScreenChange }) {
 }
 
 // Investigation Search Screen (interactive version)
-function InvestigationSearchScreen({ onSearch }) {
+function InvestigationSearchScreen({ onSearch, onDocuments, documents, flaggedDocs, reportDocs, onOpenDocument }) {
+  const [query, setQuery] = useState('')
+  const [section, setSection] = useState('search')
+  const items = section === 'saved' ? flaggedDocs : reportDocs
   return (
     <div className="flex h-full">
       {/* Left Sidebar */}
       <div className="w-48 bg-slate-900 border-r border-slate-800 flex flex-col">
         <div className="flex-1 py-3 px-2 space-y-0.5">
-          <button className="w-full flex items-center gap-2 px-2.5 py-2 bg-amber-500/20 text-amber-400 rounded-lg text-[11px] font-medium">
+          <button onClick={() => setSection('search')} className="w-full flex items-center gap-2 px-2.5 py-2 bg-amber-500/20 text-amber-400 rounded-lg text-[11px] font-medium">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             AI Search
           </button>
-          <button className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
+          <button onClick={onDocuments} className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
             </svg>
             Documents
           </button>
-          <button className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
+          <button onClick={() => setSection('saved')} className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
             </svg>
             Saved
           </button>
-          <button className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
+          <button onClick={() => setSection('reports')} className="w-full flex items-center gap-2 px-2.5 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-[11px]">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -3537,17 +3778,17 @@ function InvestigationSearchScreen({ onSearch }) {
       </div>
 
       {/* Main Content - Empty State */}
-      <div className="flex-1 flex flex-col">
+      {section !== 'search' ? <div className="flex-1 p-6"><h2 className="text-lg font-semibold">{section === 'saved' ? 'Flagged documents' : 'Report documents'}</h2>{items.length ? items.map(id => <button key={id} onClick={() => onOpenDocument(id)} className="block mt-3 text-amber-300 underline">{documents.find(doc => doc.id === id).title}</button>) : <p className="mt-3 text-sm text-slate-400">No documents added yet.</p>}</div> : <div className="flex-1 flex flex-col">
         <div className="px-5 py-3 border-b border-slate-800">
-          <div className="flex items-center gap-3">
+          <form onSubmit={event => { event.preventDefault(); if (query.trim()) onSearch(query.trim()) }} className="flex items-center gap-3">
             <div className="flex-1 bg-slate-800 rounded-lg p-3 flex items-center gap-2">
               <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <span className="text-[11px] text-slate-500 italic">Ask about suspicious revenue</span>
+              <input aria-label="Search documents" value={query} onChange={event => setQuery(event.target.value)} placeholder="Ask about suspicious revenue" className="w-full bg-transparent text-[11px] text-slate-200 outline-none" />
             </div>
-            <button className="px-3 py-2.5 bg-slate-700 text-slate-500 rounded-lg text-[10px] font-medium cursor-not-allowed">Search</button>
-          </div>
+            <button disabled={!query.trim()} className="px-3 py-2.5 bg-amber-500 text-slate-900 rounded-lg text-[10px] font-medium">Search</button>
+          </form>
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center px-6">
@@ -3564,13 +3805,13 @@ function InvestigationSearchScreen({ onSearch }) {
 
           <div className="w-full max-w-sm space-y-1.5">
             <p className="text-[9px] text-slate-500 uppercase tracking-wide mb-2">Try asking:</p>
-            <button onClick={onSearch} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
+            <button onClick={() => onSearch('Show communications about revenue recognition in Q4')} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
               "Show communications about revenue recognition in Q4"
             </button>
-            <button onClick={onSearch} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
+            <button onClick={() => onSearch('Find emails between executives regarding contract timing')} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
               "Find emails between executives regarding contract timing"
             </button>
-            <button onClick={onSearch} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
+            <button onClick={() => onSearch('Which documents mention audit concerns?')} className="w-full text-left px-3 py-2 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 rounded-lg text-[10px] text-slate-300 transition-colors">
               "Which documents mention audit concerns?"
             </button>
           </div>
@@ -3580,13 +3821,15 @@ function InvestigationSearchScreen({ onSearch }) {
           <span>42,847 documents indexed</span>
           <span>Last updated: 2 hours ago</span>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }
 
 // Investigation Results Screen (interactive version)
-function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, showDetail, setShowDetail, onViewSource }) {
+function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, showDetail, setShowDetail, query, flagged, onFlag, onViewSource }) {
+  const selected = documents.find(doc => doc.id === selectedDoc)
+  const matchingDocuments = searchInvestigationDocuments(documents, query)
   return (
     <div className="flex flex-col h-full relative overflow-hidden">
       {/* Search Bar */}
@@ -3596,7 +3839,7 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
             <svg className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <span className="text-[10px] text-slate-200 truncate">"Show communications about revenue recognition in Q4"</span>
+            <span className="text-[10px] text-slate-200 truncate">{query ? `"${query}"` : 'All sample documents'}</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="px-1.5 py-0.5 bg-amber-500/15 text-amber-300 text-[9px] font-medium rounded border border-amber-500/20">revenue</span>
@@ -3610,15 +3853,15 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
         {/* Left: Results List */}
         <div className="w-[220px] border-r border-slate-800/60 flex flex-col bg-slate-900/40">
           <div className="px-2.5 py-2 border-b border-slate-800/60 flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-white">847 results</span>
+            <span className="text-[10px] font-semibold text-white">{matchingDocuments.length} sample results</span>
             <span className="text-[9px] text-slate-500">by relevance</span>
           </div>
           <div className="flex-1 p-1.5 space-y-0.5 overflow-y-auto">
-            {documents.map((doc) => (
-              <div 
+            {matchingDocuments.map((doc) => (
+              <button
                 key={doc.id}
                 onClick={() => { setSelectedDoc(doc.id); setShowDetail(false) }}
-                className={`rounded-md px-2.5 py-1.5 cursor-pointer transition-all ${
+                className={`w-full text-left rounded-md px-2.5 py-1.5 cursor-pointer transition-all ${
                   selectedDoc === doc.id 
                     ? 'bg-slate-800 border border-slate-700' 
                     : 'hover:bg-slate-800/50 border border-transparent'
@@ -3633,13 +3876,13 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
                   <span className="text-[9px] text-slate-600">·</span>
                   <span className="text-[9px] text-slate-500">{doc.date}</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
 
         {/* Right: AI Summary */}
-        <div className="flex-1 flex flex-col min-w-0">
+        {matchingDocuments.length ? <div className="flex-1 flex flex-col min-w-0">
           <div className="px-4 py-2 border-b border-slate-800/60 flex items-center gap-2">
             <div className="w-4 h-4 bg-gradient-to-br from-violet-500 to-indigo-500 rounded flex items-center justify-center">
               <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24">
@@ -3653,7 +3896,7 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
           <div className="flex-1 p-4 flex flex-col gap-2.5">
             <div className="bg-slate-800/40 rounded-lg p-2.5 border border-slate-700/40">
               <p className="text-[10px] text-slate-300 leading-relaxed">
-                Analysis of <span className="text-amber-400 font-medium">847 documents</span> reveals coordinated executive discussions about revenue recognition.
+                Sample analysis highlights possible issues in revenue recognition. Review the source documents to assess each finding.
               </p>
             </div>
 
@@ -3666,7 +3909,7 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
                   <h4 className="text-[10px] font-semibold text-white mb-0.5">Revenue Acceleration Request</h4>
                   <p className="text-[9px] text-slate-400 leading-relaxed">CFO requested acceleration citing "competitive pressure"</p>
                 </div>
-                <button onClick={() => setShowDetail(true)} className="px-1.5 py-0.5 text-[8px] font-medium text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded hover:bg-violet-500/20 transition-colors flex-shrink-0">
+                <button onClick={() => { setSelectedDoc(0); setShowDetail(true) }} className="px-1.5 py-0.5 text-[8px] font-medium text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded hover:bg-violet-500/20 transition-colors flex-shrink-0">
                   View →
                 </button>
               </div>
@@ -3679,7 +3922,7 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
                   <h4 className="text-[10px] font-semibold text-white mb-0.5">Board Approval</h4>
                   <p className="text-[9px] text-slate-400 leading-relaxed">Modified criteria approved Dec 1 with CEO signature</p>
                 </div>
-                <button className="px-1.5 py-0.5 text-[8px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded flex-shrink-0">
+                <button onClick={() => { setSelectedDoc(2); setShowDetail(true) }} className="px-1.5 py-0.5 text-[8px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded flex-shrink-0">
                   View →
                 </button>
               </div>
@@ -3692,21 +3935,21 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
                   <h4 className="text-[10px] font-semibold text-white mb-0.5">Internal Concerns</h4>
                   <p className="text-[9px] text-slate-400 leading-relaxed">Controller: "may not align with GAAP guidance"</p>
                 </div>
-                <button className="px-1.5 py-0.5 text-[8px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded flex-shrink-0">
+                <button onClick={() => { setSelectedDoc(3); setShowDetail(true) }} className="px-1.5 py-0.5 text-[8px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded flex-shrink-0">
                   View →
                 </button>
               </div>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
-              <span className="text-[9px] text-slate-500">4 citations · 847 docs</span>
+              <span className="text-[9px] text-slate-500">3 sample findings</span>
               <button onClick={onViewSource} className="px-2.5 py-1 bg-amber-500 text-slate-900 rounded text-[9px] font-semibold">Verify Sources</button>
             </div>
           </div>
-        </div>
+        </div> : <p className="p-6 text-sm text-slate-300">No sample documents match this search. Return to Search and try another term.</p>}
 
         {/* Slide-out Source Panel */}
-        <div className={`absolute top-0 right-0 bottom-0 w-[280px] bg-slate-900 border-l border-slate-700/80 flex flex-col shadow-2xl transition-transform duration-300 ${showDetail ? 'translate-x-0' : 'translate-x-full'}`}>
+        <div inert={showDetail ? undefined : ''} aria-hidden={!showDetail} className={`absolute top-0 right-0 bottom-0 w-[280px] bg-slate-900 border-l border-slate-700/80 flex flex-col shadow-2xl transition-transform duration-300 ${showDetail ? 'translate-x-0' : 'translate-x-full'}`}>
           <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <div className="w-4 h-4 bg-violet-500 rounded flex items-center justify-center">
@@ -3722,28 +3965,28 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
           </div>
           <div className="flex-1 p-3 space-y-2">
             <div className="bg-slate-800/60 rounded-lg p-2.5">
-              <h4 className="text-[10px] font-semibold text-white">Q4 Revenue Memo</h4>
-              <p className="text-[9px] text-slate-400 mt-0.5">Email · Dec 15 · J. Roberts → M. Chen</p>
-              <span className="inline-block mt-1 px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 text-[9px] font-medium rounded">98% relevant</span>
+              <h4 className="text-[10px] font-semibold text-white">{selected.title}</h4>
+              <p className="text-[9px] text-slate-400 mt-0.5">{selected.type} · {selected.date} · {selected.source}</p>
+              <span className="inline-block mt-1 px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 text-[9px] font-medium rounded">{selected.relevancy}% relevant</span>
             </div>
             <div className="bg-slate-800/30 rounded-lg p-2.5 border border-slate-700/40">
               <p className="text-[9px] text-slate-300 leading-relaxed">
-                "...<span className="bg-amber-500/25 text-amber-200 px-0.5 rounded">I believe we should accelerate the recognition of revenue for this contract into Q4</span>..."
+                "...<span className="bg-amber-500/25 text-amber-200 px-0.5 rounded">{selected.excerpt}</span>..."
               </p>
             </div>
-            <div className="bg-slate-800/30 rounded-lg p-2.5 border border-slate-700/40">
+            {selected.id === 0 && <div className="bg-slate-800/30 rounded-lg p-2.5 border border-slate-700/40">
               <p className="text-[9px] text-slate-300 leading-relaxed">
                 "<span className="bg-amber-500/25 text-amber-200 px-0.5 rounded">Given the competitive pressure and analyst expectations...</span>"
               </p>
-            </div>
+            </div>}
             <div className="bg-violet-500/10 border border-violet-500/20 rounded-lg p-2.5">
               <p className="text-[9px] text-violet-300 font-medium mb-0.5">AI Confidence: High</p>
-              <p className="text-[9px] text-slate-400">Direct evidence of revenue timing request.</p>
+              <p className="text-[9px] text-slate-400">Review this source in context before drawing a conclusion.</p>
             </div>
           </div>
           <div className="px-3 py-2 border-t border-slate-800 flex items-center gap-2">
             <button onClick={onViewSource} className="flex-1 px-2 py-1 bg-emerald-500/20 text-emerald-300 rounded text-[9px] font-semibold">Open Full Doc</button>
-            <button className="flex-1 px-2 py-1 bg-rose-500/20 text-rose-300 rounded text-[9px] font-semibold">Flag</button>
+            <button onClick={onFlag} aria-pressed={flagged} className="flex-1 px-2 py-1 bg-rose-500/20 text-rose-300 rounded text-[9px] font-semibold">{flagged ? 'Unflag' : 'Flag'}</button>
           </div>
         </div>
       </div>
@@ -3752,7 +3995,7 @@ function InvestigationResultsScreen({ documents, selectedDoc, setSelectedDoc, sh
 }
 
 // Investigation Verify Screen (interactive version)
-function InvestigationVerifyScreen({ showContext, setShowContext }) {
+function InvestigationVerifyScreen({ showContext, setShowContext, document, onBack, onSelectDocument, onFlag, flagged, confirmed, onConfirm }) {
   return (
     <div className="flex h-full relative overflow-hidden">
       {/* Main Document View */}
@@ -3760,16 +4003,16 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
         {/* Document Header */}
         <div className="px-4 py-2.5 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <button className="w-6 h-6 bg-slate-800 rounded flex items-center justify-center hover:bg-slate-700">
+            <button aria-label="Back to results" onClick={onBack} className="w-6 h-6 bg-slate-800 rounded flex items-center justify-center hover:bg-slate-700">
               <svg className="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
             </button>
             <div>
-              <h2 className="text-[11px] font-semibold text-white">Q4 Revenue Memo - CFO Review</h2>
+              <h2 className="text-[11px] font-semibold text-white">{document.title}</h2>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-[9px] text-slate-500">Email · Dec 15, 2024</span>
-                <span className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 text-[9px] font-medium rounded border border-emerald-500/20">98%</span>
+                <span className="text-[9px] text-slate-500">{document.type} · {document.date}</span>
+                <span className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 text-[9px] font-medium rounded border border-emerald-500/20">{document.relevancy}%</span>
               </div>
             </div>
           </div>
@@ -3778,15 +4021,14 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
         {/* Email Metadata */}
         <div className="px-4 py-2 border-b border-slate-800/50 bg-slate-900/30">
           <div className="flex items-center gap-4 text-[9px]">
-            <div><span className="text-slate-500">From</span> <span className="text-white ml-1">James Roberts (CFO)</span></div>
-            <div><span className="text-slate-500">To</span> <span className="text-white ml-1">Michael Chen (CEO)</span></div>
-            <div><span className="text-slate-500">Subject</span> <span className="text-white ml-1">RE: Q4 Revenue Recognition</span></div>
+            <div><span className="text-slate-500">Source</span> <span className="text-white ml-1">{document.source}</span></div>
+            <div><span className="text-slate-500">Subject</span> <span className="text-white ml-1">{document.title}</span></div>
           </div>
         </div>
 
         {/* Document Body */}
         <div className="flex-1 p-4">
-          <div className="max-w-xl space-y-3 text-[10px] text-slate-300 leading-relaxed">
+          {document.id === 0 ? <div className="max-w-xl space-y-3 text-[10px] text-slate-300 leading-relaxed">
             <p>Michael,</p>
             <p>Following up on our discussion yesterday regarding the Acme Technologies contract.</p>
             <p>
@@ -3798,45 +4040,45 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
             <p>The contract value is $2.4M. Under our current policy, we would normally recognize this in Q1 upon formal acceptance.</p>
             <p>Please advise before the board meeting on the 18th.</p>
             <p className="text-slate-500">Best, James</p>
-          </div>
+          </div> : <div className="max-w-xl space-y-3 text-[10px] text-slate-300 leading-relaxed"><p>{document.title}</p><p><span className="bg-amber-500/25 text-amber-100 px-0.5 py-0.5 rounded">{document.excerpt}</span></p><p>Review the source alongside the other documents before confirming a finding.</p></div>}
         </div>
 
         {/* Footer */}
         <div className="px-4 py-2 border-t border-slate-800/60 bg-slate-900/40 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <button className="px-2 py-1 bg-emerald-500/15 text-emerald-300 rounded text-[9px] font-semibold border border-emerald-500/20 flex items-center gap-1">
+            <button onClick={onConfirm} aria-pressed={confirmed} className="px-2 py-1 bg-emerald-500/15 text-emerald-300 rounded text-[9px] font-semibold border border-emerald-500/20 flex items-center gap-1">
               <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              Confirm
+              {confirmed ? 'Confirmed' : 'Confirm'}
             </button>
-            <button className="px-2 py-1 bg-rose-500/15 text-rose-300 rounded text-[9px] font-semibold border border-rose-500/20 flex items-center gap-1">
+            <button onClick={onFlag} aria-pressed={flagged} className="px-2 py-1 bg-rose-500/15 text-rose-300 rounded text-[9px] font-semibold border border-rose-500/20 flex items-center gap-1">
               <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01" />
               </svg>
-              Flag
+              {flagged ? 'Unflag' : 'Flag'}
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[9px] text-slate-500">Source 1 of 3</span>
+            <span className="text-[9px] text-slate-500">Source {document.id + 1} of 5</span>
             <div className="flex items-center gap-0.5">
-              <div className="w-3.5 h-3.5 bg-slate-800 rounded flex items-center justify-center cursor-pointer hover:bg-slate-700">
+              <button aria-label="Previous source" disabled={document.id === 0} onClick={() => onSelectDocument(document.id - 1)} className="w-3.5 h-3.5 bg-slate-800 rounded flex items-center justify-center hover:bg-slate-700">
                 <svg className="w-2 h-2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-              </div>
-              <div className="w-3.5 h-3.5 bg-slate-800 rounded flex items-center justify-center cursor-pointer hover:bg-slate-700">
+              </button>
+              <button aria-label="Next source" disabled={document.id === 4} onClick={() => onSelectDocument(document.id + 1)} className="w-3.5 h-3.5 bg-slate-800 rounded flex items-center justify-center hover:bg-slate-700">
                 <svg className="w-2 h-2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
-              </div>
+              </button>
             </div>
           </div>
         </div>
       </div>
 
       {/* Slide-out Context Panel */}
-      <div className={`absolute top-0 right-0 bottom-0 w-[230px] bg-slate-900 border-l border-slate-700/80 flex flex-col shadow-2xl transition-transform duration-300 ${showContext ? 'translate-x-0' : 'translate-x-full'}`}>
+      <div inert={showContext ? undefined : ''} aria-hidden={!showContext} className={`absolute top-0 right-0 bottom-0 w-[230px] bg-slate-900 border-l border-slate-700/80 flex flex-col shadow-2xl transition-transform duration-300 ${showContext ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
           <span className="text-[10px] font-semibold text-white">AI Context</span>
           <button onClick={() => setShowContext(false)} className="w-4 h-4 rounded bg-slate-800 flex items-center justify-center hover:bg-slate-700">
@@ -3849,11 +4091,11 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
           <div className="bg-violet-500/10 border border-violet-500/20 rounded-lg p-2.5">
             <p className="text-[9px] font-semibold text-violet-300 mb-1">Why AI Cited This</p>
             <p className="text-[9px] text-slate-300 leading-relaxed">
-              Directly supports Finding #1: "CFO requested acceleration of Q4 revenue recognition."
+              Review the highlighted passage in {document.title} alongside the other sources.
             </p>
           </div>
 
-          <div>
+          {document.id === 0 && <div>
             <p className="text-[9px] text-slate-500 uppercase tracking-wide mb-1.5 font-medium">Entities</p>
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-800/50 rounded">
@@ -3881,27 +4123,27 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
                 <span className="text-[9px] text-slate-300">Acme Technologies</span>
               </div>
             </div>
-          </div>
+          </div>}
 
           <div>
             <p className="text-[9px] text-slate-500 uppercase tracking-wide mb-1.5 font-medium">Other Sources</p>
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-800/50 rounded cursor-pointer hover:bg-slate-800">
+              <button onClick={() => onSelectDocument(2)} className="w-full text-left flex items-center gap-1.5 px-2 py-1 bg-slate-800/50 rounded hover:bg-slate-800">
                 <div className="w-3 h-3 bg-slate-700 rounded flex items-center justify-center">
                   <span className="text-[7px] font-bold text-slate-300">2</span>
                 </div>
                 <span className="text-[9px] text-slate-300">Board Minutes · 91%</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-800/50 rounded cursor-pointer hover:bg-slate-800">
+              </button>
+              <button onClick={() => onSelectDocument(3)} className="w-full text-left flex items-center gap-1.5 px-2 py-1 bg-slate-800/50 rounded hover:bg-slate-800">
                 <div className="w-3 h-3 bg-slate-700 rounded flex items-center justify-center">
                   <span className="text-[7px] font-bold text-slate-300">3</span>
                 </div>
-                <span className="text-[9px] text-slate-300">Controller Memo · 88%</span>
-              </div>
+                <span className="text-[9px] text-slate-300">Audit Committee Notes · 88%</span>
+              </button>
             </div>
           </div>
 
-          <div>
+          {document.id === 0 && <div>
             <p className="text-[9px] text-slate-500 uppercase tracking-wide mb-1.5 font-medium">Thread</p>
             <div className="space-y-1 pl-1.5 border-l border-slate-800">
               <div className="flex items-center gap-1.5">
@@ -3917,7 +4159,7 @@ function InvestigationVerifyScreen({ showContext, setShowContext }) {
                 <span className="text-[8px] text-slate-500">Dec 16 - CEO reply</span>
               </div>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

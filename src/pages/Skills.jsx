@@ -16,7 +16,7 @@ function Skills() {
         { name: "AI-Assisted SDLC", description: "Applying AI tools across the full software development lifecycle - from research synthesis to test generation." },
         { name: "Prompt Engineering", description: "Crafting effective prompts with version control, regression testing against golden datasets, and formal review processes." },
       ],
-      relatedProjects: ["AI Powered Development Workflow", "Conversational Document Review"],
+      relatedProjects: ["AI Powered Development Workflow", "AI Document Review"],
       highlight: "40% reduction in development cycles through AI systems",
     },
     {
@@ -32,7 +32,7 @@ function Skills() {
         { name: "Cross-functional Teams", description: "Aligning agency, engineering, and product teams around shared goals and delivery milestones." },
         { name: "Stakeholder Management", description: "Partnering with SVP, CPO, and CTO-level executives to define product roadmaps." },
       ],
-      relatedProjects: ["AI Investigation Platform"],
+      relatedProjects: ["AI Investigation Search"],
       highlight: "15+ years of leadership experience scaling design organizations",
     },
     {
@@ -48,7 +48,7 @@ function Skills() {
         { name: "Team Scaling", description: "Growing and mentoring design teams - grew a visual design team from 1 to 7 at her own agency." },
         { name: "Tool Strategy", description: "Evaluating and implementing design tools including MCP servers and Figma Make for bridging design and development." },
       ],
-      relatedProjects: ["AI Investigation Platform"],
+      relatedProjects: ["AI Investigation Search"],
       highlight: "70% less handoff friction with MCP + Figma Make workflows",
     },
     {

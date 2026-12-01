@@ -1,8 +1,21 @@
+import { aiIntake } from './po-case-studies/aiIntake'
+
 export const projects = [
+  {
+    id: 6,
+    title: aiIntake.title,
+    description: "AI-assisted idea prioritization.",
+    tags: ["Delivery Leadership", "Front-End Development", "AI"],
+    category: "ai",
+    image: import.meta.env.BASE_URL + "images/idea-pipeline/prototype-dashboard-current.png",
+    liveUrl: null,
+    caseStudyUrl: "/projects/ai-intake-prioritization",
+    mvp: true,
+  },
   {
     id: 1,
     title: "Mobile Task Tracker",
-    description: "Gig staff task app validated in live events.",
+    description: "Task tracking for event staff.",
     tags: ["Product Design", "Mobile UX", "User Research"],
     category: "ux",
     liveUrl: null,
@@ -11,8 +24,8 @@ export const projects = [
   },
   {
     id: 2,
-    title: "AI Investigation Platform",
-    description: "AI document intelligence platform with DesignOps support.",
+    title: "AI Investigation Search",
+    description: "AI investigations with DesignOps.",
     tags: ["DesignOps", "Leadership", "AI/ML", "Vendors"],
     category: "delivery",
     liveUrl: null,
@@ -21,8 +34,8 @@ export const projects = [
   },
   {
     id: 3,
-    title: "Conversational Document Review",
-    description: "AI review assistant that cut review time 60%.",
+    title: "AI Document Review",
+    description: "AI review: 60% less time.",
     tags: ["Conversational UI", "LLM Integration", "Legal Tech"],
     category: "ai",
     liveUrl: null,
@@ -32,7 +45,7 @@ export const projects = [
   {
     id: 4,
     title: "Restaurant Owner Portal",
-    description: "Restaurant portal that lifted engagement and cash advance signups.",
+    description: "Portal for restaurant owners.",
     tags: ["UX Research", "Dashboard Design", "FinTech"],
     category: "ux",
     liveUrl: null,
@@ -42,7 +55,7 @@ export const projects = [
   {
     id: 5,
     title: "Rewards Network Earn Page",
-    description: "Rebuilt the dining rewards earn page to build trust and streamline signups, lifting new members 30%.",
+    description: "Dining rewards and signups.",
     tags: ["UX Research", "Marketing", "Conversion Optimization"],
     category: "ux",
     liveUrl: "/rewards-network",

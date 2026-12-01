@@ -15,6 +15,7 @@ import {
   InvestigationApp
 } from '../components/PrototypeScreens'
 import RestaurantDashboardApp from '../components/RestaurantDashboardApp'
+import DesktopPrototype from './DesktopPrototype'
 
 export default function PrototypeView() {
   const { id } = useParams()
@@ -47,6 +48,8 @@ export default function PrototypeView() {
     )
   }
 
+  if (prototype.isDesktop) return <DesktopPrototype key={prototype.id} prototype={prototype} />
+
   const goToScreen = (index, dir = 'forward') => {
     if (isAnimating || index === currentScreen) return
     setDirection(dir)
@@ -58,7 +61,7 @@ export default function PrototypeView() {
   }
 
   const nextScreen = () => {
-    if (currentScreen < 3) {
+    if (currentScreen < maxScreenIndex) {
       goToScreen(currentScreen + 1, 'forward')
     }
   }
@@ -90,6 +93,8 @@ export default function PrototypeView() {
         { label: 'Complete Tasks', description: 'Check off your tasks before the event' },
         { label: 'Camera', description: 'Take a photo to complete the task' }
       ]
+
+  const maxScreenIndex = Math.max(0, screenLabels.length - 1)
 
   // Check prototype type
   const isInteractivePrototype = id === 'mobile-task-tracker'
@@ -305,10 +310,16 @@ export default function PrototypeView() {
                   Back
                 </button>
                 <button
-                  onClick={() => isRestaurantDashboard ? setCurrentScreen(prev => Math.min(5, prev + 1)) : nextScreen()}
-                  disabled={isRestaurantDashboard ? currentScreen >= 5 : (isEDiscoveryPrototype ? currentScreen >= 4 : (isInvestigation ? currentScreen >= 2 : (isDocReviewPrototype ? currentScreen >= 2 : currentScreen >= 3)))}
+                  onClick={() => {
+                    if (isRestaurantDashboard) {
+                      setCurrentScreen(prev => Math.min(maxScreenIndex, prev + 1))
+                      return
+                    }
+                    nextScreen()
+                  }}
+                  disabled={currentScreen >= maxScreenIndex}
                   className={`flex-1 py-2 px-3 rounded-lg font-medium text-sm transition-all flex items-center justify-center gap-1.5 ${
-                    (isRestaurantDashboard ? currentScreen >= 5 : (isEDiscoveryPrototype ? currentScreen >= 4 : (isInvestigation ? currentScreen >= 2 : (isDocReviewPrototype ? currentScreen >= 2 : currentScreen >= 3))))
+                    currentScreen >= maxScreenIndex
                       ? 'bg-gray-800 text-gray-600 cursor-not-allowed'
                       : 'bg-gradient-to-r from-teal-500 to-cyan-500 text-white hover:from-teal-400 hover:to-cyan-400'
                   }`}

@@ -390,7 +390,7 @@ export const caseStudies = {
   },
 
   'llm-integration-strategy': {
-    title: "Conversational Document Review",
+    title: "AI Document Review",
     subtitle: "Turning skeptical attorneys into AI advocates through explainable, human-in-the-loop document review.",
     tags: ["eDiscovery", "LLM Integration", "Human-in-the-Loop", "Legal Tech"],
     heroImage: {
@@ -484,6 +484,9 @@ export const caseStudies = {
               icon: "clock",
               painPoint: "I pad timelines by 40% and still miss deadlines on complex cases. I have no way to predict volume or complexity until we're already behind.",
               designResponse: "AI-assisted volume prediction with complexity-adjusted estimates and real-time pace visibility.",
+              shortPainPoint: "Unclear workloads risk deadlines.",
+              shortDesignResponse: "Forecast volume and pace.",
+              relatedDesigns: [{ label: "Case assessment", solution: "Start with a Case Assessment" }],
               category: "Predictability"
             },
             {
@@ -491,6 +494,9 @@ export const caseStudies = {
               icon: "clipboard",
               painPoint: "Reconstructing decision history takes days of manual log review. When something goes wrong, I can't trace back who decided what or why.",
               designResponse: "Auto-generated audit trails for every AI decision with full QC dashboards.",
+              shortPainPoint: "Processing issues are hard to trace.",
+              shortDesignResponse: "Log each processing exception.",
+              relatedDesigns: [{ label: "Exception log", solution: "Log every processing exception" }],
               category: "Audit Trail"
             },
             {
@@ -498,6 +504,9 @@ export const caseStudies = {
               icon: "route",
               painPoint: "I distribute documents randomly. Complex privilege threads get the same allocation as routine responsive docs.",
               designResponse: "Confidence scoring routes complex documents to senior reviewers with complexity-based workload balancing.",
+              shortPainPoint: "Complex work is routed at random.",
+              shortDesignResponse: "Route complex work to seniors.",
+              relatedDesigns: [{ label: "Confidence routing", solution: "Route documents by confidence" }],
               category: "Resource Allocation"
             },
             {
@@ -505,6 +514,9 @@ export const caseStudies = {
               icon: "shield",
               painPoint: "I review 50 docs an hour and my accuracy drops after lunch. On complex email threads, I second-guess every call because one missed privilege tag could blow up the case.",
               designResponse: "AI pre-scores confidence per document, highlights key passages, and flags complex threads for senior review - reducing fatigue-driven errors.",
+              shortPainPoint: "Fatigue raises privilege risk.",
+              shortDesignResponse: "Flag work for senior review.",
+              relatedDesigns: [{ label: "Confidence routing", solution: "Route documents by confidence" }],
               category: "Accuracy"
             },
             {
@@ -512,6 +524,9 @@ export const caseStudies = {
               icon: "search",
               painPoint: "I'm sampling 5% of decisions and hoping that catches inconsistencies. I have no way to know which reviewers are drifting or where the model disagrees with human calls.",
               designResponse: "Real-time QC dashboards showing reviewer agreement rates, AI-vs-human discrepancies, and confidence distribution by issue code.",
+              shortPainPoint: "Review accuracy is hard to verify.",
+              shortDesignResponse: "Test accuracy on a sample.",
+              relatedDesigns: [{ label: "Sample validation", solution: "Test on a sample first" }],
               category: "Quality Control"
             },
             {
@@ -519,6 +534,12 @@ export const caseStudies = {
               icon: "gavel",
               painPoint: "I sign the privilege log - if AI makes a mistake, it's my bar license on the line. I need to defend every call in front of a judge.",
               designResponse: "Court-ready reporting with precision/recall metrics and full explainability for every privilege call.",
+              shortPainPoint: "Privilege calls face court scrutiny.",
+              shortDesignResponse: "Explainable, court-ready calls.",
+              relatedDesigns: [
+                { label: "Hybrid search protocols", solution: "Use a hybrid Boolean and semantic protocol" },
+                { label: "Attorney decisions", solution: "Let attorneys make the final call" }
+              ],
               category: "Defensibility"
             }
           ],
@@ -604,18 +625,19 @@ export const caseStudies = {
           prototypeLink: "/prototypes/ediscovery-ai",
           steps: [
             { label: "Case Assessment", description: "Concept map, entity extraction, sentiment analysis" },
-            { label: "Protocol Builder", description: "Natural language review instructions with AI suggestions" },
+            { label: "Protocol Builder", description: "Boolean, semantic, or hybrid search with attorney-controlled exclusions" },
             { label: "Review Parameters", description: "Confidence thresholds, batch sizing, reviewer routing" },
-            { label: "Subset Test", description: "Validate protocol on 1,000-doc sample" },
-            { label: "Review Results", description: "Full corpus results with scores and rationale" }
+            { label: "Subset Test", description: "Validate protocol quality and reviewer agreement" },
+            { label: "Review Results", description: "Full corpus results with scores and source links" },
+            { label: "Decision Review", description: "Confirm privilege, redactions, and evidence chronology" }
           ],
           bullets: [
-            "Natural language replaces Boolean",
-            "Three-tier confidence scoring",
-            "Human-in-the-loop feedback",
-            "Multimodal: video, audio, chat",
-            "Real-time accuracy metrics",
-            "Auto-redaction"
+            "Boolean, semantic, and hybrid protocol modes",
+            "Labeled-document quality control",
+            "Reviewer-recorded privilege decisions",
+            "Redaction candidates marked for review",
+            "Evidence chronology linked to sources",
+            "Source-linked co-pilot answers"
           ]
         }
       },
@@ -789,7 +811,7 @@ export const caseStudies = {
   },
 
   'enterprise-designops-transformation': {
-    title: "AI Investigation Platform",
+    title: "AI Investigation Search",
     subtitle: "Aligning agency, engineering, and product teams around an AI-powered document intelligence platform.",
     tags: ["UX Direction", "Delivery Leadership", "DesignOps", "Agency Management", "AI Enablement"],
     roles: [

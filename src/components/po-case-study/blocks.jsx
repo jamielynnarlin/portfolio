@@ -9,7 +9,7 @@ const body = 'text-gray-700 dark:text-gray-300 leading-relaxed'
 const panel = 'rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
 
 // Decision anchors, so discovery cards can link to the decision they led to
-function decisionId(name) {
+export function decisionId(name) {
   return 'decision-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 }
 
@@ -287,18 +287,18 @@ export function RootCause({ rootCause, evidence, reframe }) {
 // Decision cards, one per product screen: the screen name as the title, then
 // each discovery → solution pair it answers, then the design (open by default,
 // collapsible). `designs` maps a card's `design` key to the screen or demo.
-export function DecisionChains({ decisions, designs = {} }) {
+export function DecisionChains({ decisions, designs = {}, designsInitiallyOpen = true, compact = false }) {
   return (
     <div className="space-y-4">
       {decisions.map((card, i) => (
-        <DecisionCard key={i} card={card} design={designs[card.design]} />
+        <DecisionCard key={i} card={card} design={designs[card.design]} initiallyOpen={designsInitiallyOpen} compact={compact} />
       ))}
     </div>
   )
 }
 
-function DecisionCard({ card, design }) {
-  const [open, setOpen] = useState(true)
+function DecisionCard({ card, design, initiallyOpen, compact }) {
+  const [open, setOpen] = useState(initiallyOpen)
 
   return (
     <article className={`${panel} scroll-mt-28 overflow-hidden rounded-2xl`}>
@@ -312,13 +312,26 @@ function DecisionCard({ card, design }) {
               aria-expanded={open}
               aria-label={open ? `Collapse ${card.title} design` : `Expand ${card.title} design`}
               title={open ? 'Collapse design' : 'Expand design'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 transition-colors hover:border-primary-300 hover:text-primary-600 dark:hover:text-primary-300"
+              className={`flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 transition-colors hover:border-primary-300 hover:text-primary-600 dark:hover:text-primary-300 ${compact ? 'px-3 text-xs font-medium' : 'w-8'}`}
             >
+              {compact && <span>{open ? 'Hide design' : 'View design'}</span>}
               <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
             </button>
           )}
         </div>
 
+        {compact ? <>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {card.decisions.map(item => <span key={item.solution} id={decisionId(item.solution)} className="scroll-mt-28 rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-sm font-medium text-primary-700 dark:text-primary-300">{item.solution}</span>)}
+          </div>
+          {card.caption && <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{card.caption}</p>}
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-medium text-primary-700 dark:text-primary-300">Why this decision</summary>
+            <ul className="mt-3 space-y-2 border-l-2 border-amber-300 pl-4 text-gray-700 dark:text-gray-300">
+              {card.decisions.map(item => <li key={item.solution}>{item.discovery}</li>)}
+            </ul>
+          </details>
+        </> : <>
         <div className="mt-5 space-y-6">
           {card.decisions.map(item => (
             <div key={item.solution} id={decisionId(item.solution)} className="scroll-mt-28 rounded-xl">
@@ -337,6 +350,7 @@ function DecisionCard({ card, design }) {
             </div>
           ))}
         </div>
+        </>}
       </div>
 
       {design && (
@@ -350,7 +364,7 @@ function DecisionCard({ card, design }) {
               className="overflow-hidden"
             >
               <div className="border-t border-gray-200 dark:border-gray-700 px-5 md:px-6 pt-5 pb-6">
-                {card.caption && <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">{card.caption}</p>}
+                {!compact && card.caption && <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">{card.caption}</p>}
                 {design}
               </div>
             </motion.div>
@@ -428,7 +442,7 @@ export function QuotePairs({ title, pairs }) {
   if (!pairs?.length) return null
   return (
     <div className="mt-10">
-      <p className={`${label} mb-4`}>{title}</p>
+      {title && <p className={`${label} mb-4`}>{title}</p>}
       <ul className="space-y-3">
         {pairs.map((pair, i) => (
           <li key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-5 py-3.5">

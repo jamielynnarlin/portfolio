@@ -178,7 +178,7 @@ const AnimatedSkillIcon = ({ type }) => {
 }
 
 function Home() {
-  const featuredProjects = mvpProjects.slice(0, 3)
+  const featuredProjects = mvpProjects.slice(0, 4)
   const recentPosts = blogPosts.slice(0, 2)
 
   const skills = [
@@ -274,7 +274,7 @@ function Home() {
               View All Projects →
             </Link>
           </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {featuredProjects.map(project => (
               <ProjectCard key={project.id} project={project} />
             ))}

@@ -16,15 +16,26 @@ import {
 const study = caseStudies['llm-integration-strategy']
 const [, painPointsSection, , , prototypeSection] = study.process
 
-// ─── Pain point card with flip ─────────────────────────────────────────────────
-// Front: the stakeholder's pain point. Back (navy): the requirement it drove.
-// Both faces share one grid cell so the card is as tall as the longer face.
-const faceStyle = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }
-
-function PainPointCard({ story, index }) {
-  const [flipped, setFlipped] = useState(false)
+function PainPointCard({ story, index, compact }) {
   const iconMap = { clock: Clock, clipboard: FileText, route: Target, shield: Shield, search: Search, gavel: Shield }
   const Icon = iconMap[story.icon] || Users
+
+  if (compact) {
+    return (
+      <article className="flex h-full flex-col rounded-2xl border border-primary-200 bg-white p-4 dark:border-primary-800 dark:bg-gray-800 sm:p-5">
+        <div className="flex min-h-14 items-center gap-3 sm:min-h-0">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200">
+            <Icon aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div>
+            <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{story.role}</h4>
+            <p className="text-xs font-medium text-primary-800 dark:text-primary-200">{story.category}</p>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-gray-700 dark:text-gray-200">{story.shortPainPoint}</p>
+      </article>
+    )
+  }
 
   return (
     <motion.div
@@ -32,62 +43,22 @@ function PainPointCard({ story, index }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: index * 0.08 }}
-      style={{ perspective: 1200 }}
-      className="h-full"
+      className="h-full rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5"
     >
-      <motion.button
-        type="button"
-        onClick={() => setFlipped(!flipped)}
-        aria-pressed={flipped}
-        aria-label={`${story.role}: ${flipped ? 'show pain point' : 'show the requirement it drove'}`}
-        animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
-        style={{ transformStyle: 'preserve-3d' }}
-        className="grid h-full w-full text-left cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-      >
-        {/* Front */}
-        <div
-          style={faceStyle}
-          className="[grid-area:1/1] flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 transition-shadow hover:shadow-lg"
-        >
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-900/20 flex items-center justify-center shrink-0">
-                <Icon className="w-5 h-5 text-red-500 dark:text-red-400" />
-              </div>
-              <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{story.role}</span>
-            </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700/60 px-2 py-1 rounded-full whitespace-nowrap">
-              {story.category}
-            </span>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-900/20 flex items-center justify-center shrink-0">
+            <Icon className="w-5 h-5 text-red-500 dark:text-red-400" />
           </div>
-          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed italic">"{story.painPoint}"</p>
-          <p className="mt-auto pt-4 text-xs font-medium text-primary-600 dark:text-primary-400">Click to see the requirement it drove →</p>
+          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{story.role}</span>
         </div>
-
-        {/* Back */}
-        <div
-          style={{ ...faceStyle, transform: 'rotateY(180deg)' }}
-          className="[grid-area:1/1] flex flex-col bg-navy-900 dark:bg-gray-900 border border-navy-800 dark:border-white/10 rounded-2xl p-6"
-        >
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary-400/15 ring-1 ring-primary-400/30 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-primary-300" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">Requirement</p>
-                <p className="text-xs text-gray-400">For the {story.role.toLowerCase()}</p>
-              </div>
-            </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-primary-200 bg-white/10 px-2 py-1 rounded-full whitespace-nowrap">
-              {story.category}
-            </span>
-          </div>
-          <p className="text-sm text-gray-200 leading-relaxed">{story.designResponse}</p>
-          <p className="mt-auto pt-4 text-xs font-medium text-gray-400">Click to flip back</p>
-        </div>
-      </motion.button>
+        <span className="text-[10px] font-mono uppercase tracking-wider text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700/60 px-2 py-1 rounded-full">{story.category}</span>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed italic">"{story.painPoint}"</p>
+      <div className="mt-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-300">Requirement</p>
+        <p className="mt-1 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{story.designResponse}</p>
+      </div>
     </motion.div>
   )
 }
@@ -120,6 +91,8 @@ function BrowserScreen({ children }) {
       </div>
       <div
         ref={viewportRef}
+        inert=""
+        aria-hidden="true"
         className="relative overflow-hidden bg-slate-950 pointer-events-none select-none"
         style={{ height: SCREEN_HEIGHT * scale }}
       >
@@ -377,8 +350,6 @@ export function SubsetValidationSpotlight() {
 
 // ─── Feature Spotlight: Defensibility Audit ────────────────────────────────────
 export function DefensibilityAuditSpotlight() {
-  const [expandedIdx, setExpandedIdx] = useState(0)
-
   const exceptions = [
     { type: 'Encrypted PDF', count: 47, icon: '🔒', action: 'Password requested from custodian - 41 resolved, 6 pending', severity: 'warning' },
     { type: 'Password-Protected ZIP', count: 23, icon: '📦', action: 'Submitted to forensics team - all resolved', severity: 'warning' },
@@ -422,33 +393,23 @@ export function DefensibilityAuditSpotlight() {
               whileInView={{ opacity: 1, height: 'auto' }}
               viewport={{ once: true }}
               transition={{ delay: 0.3 + i * 0.1 }}
-              className={`rounded-lg border overflow-hidden transition-colors cursor-pointer ${
+              className={`rounded-lg border overflow-hidden transition-colors ${
                 exc.severity === 'error'
                   ? 'bg-rose-500/10 border-rose-500/20'
                   : 'bg-amber-500/10 border-amber-500/20'
               }`}
-              onClick={() => setExpandedIdx(expandedIdx === i ? -1 : i)}
             >
-              <div className="px-3 py-2.5 flex items-center justify-between">
+              <div className="w-full px-3 py-2.5 flex items-center justify-between text-left">
                 <span className="flex items-center gap-1.5 text-[10px] font-medium text-white">
                   <span>{exc.icon}</span> {exc.type}
                 </span>
-                <div className="flex items-center gap-2">
+                <span className="flex items-center gap-2">
                   <span className={`text-[10px] ${exc.severity === 'error' ? 'text-rose-400' : 'text-amber-400'}`}>{exc.count} files</span>
-                  <svg className={`w-3 h-3 text-slate-500 transition-transform ${expandedIdx === i ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
+                </span>
               </div>
-              {expandedIdx === i && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="px-3 pb-2.5 text-[9px] text-slate-400 border-t border-slate-800/50 pt-2"
-                >
-                  <p><span className="text-slate-500">Remediation:</span> {exc.action}</p>
-                </motion.div>
-              )}
+              <div className="px-3 pb-2.5 text-[9px] text-slate-400 border-t border-slate-800/50 pt-2">
+                <p><span className="text-slate-500">Remediation:</span> {exc.action}</p>
+              </div>
             </motion.div>
           ))}
         </div>
@@ -464,15 +425,17 @@ export function DefensibilityAuditSpotlight() {
 }
 
 // ─── Stakeholder pain points → requirements (flip cards) ───────────────────────
-export function PainPointGrid() {
+export function PainPointGrid({ compact = false }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400 mb-3">
-        Stakeholder pain points and the requirements they drove
-      </p>
-      <div className="grid sm:grid-cols-2 gap-4">
+      {!compact && (
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400 mb-3">
+          Stakeholder pain points and the requirements they drove
+        </p>
+      )}
+      <div className={`grid grid-cols-1 gap-4 ${compact ? 'auto-rows-fr md:grid-cols-2' : 'sm:grid-cols-2'}`}>
         {painPointsSection.userStoriesSection.stories.map((story, i) => (
-          <PainPointCard key={i} story={story} index={i} />
+          <PainPointCard key={i} story={story} index={i} compact={compact} />
         ))}
       </div>
     </div>
@@ -494,7 +457,7 @@ export function CaseAssessmentDesign() {
 
 // Legend for the zoomed-in editor; each sample mirrors the styling in the panel
 const protocolLegend = [
-  { sample: <span className="rounded bg-teal-500/15 px-1 font-mono text-xs text-teal-700 dark:text-teal-300">revenue</span>, text: 'Concepts the AI detected' },
+  { sample: <span className="rounded bg-teal-500/15 px-1 font-mono text-xs text-teal-700 dark:text-teal-300">"Q4" OR "revenue"</span>, text: 'Repeatable Boolean baseline' },
   { sample: <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] text-violet-700 dark:text-violet-300">+12 related</span>, text: 'Terms the AI added' },
   { sample: <span className="rounded border border-blue-500/30 bg-blue-500/10 px-1.5 py-0.5 text-[11px] text-blue-700 dark:text-blue-300">Note</span>, text: 'Rules that could miss docs' },
 ]
@@ -504,7 +467,7 @@ export function ProtocolBuilderDesign() {
     <div className="space-y-8">
       <BrowserScreen><EDiscoveryReviewQueue onNavigate={() => {}} onOpenAI={() => {}} /></BrowserScreen>
       <div>
-        <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">The editor above, after an attorney writes a protocol.</p>
+        <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">The editor combines an attorney-controlled Boolean baseline with semantic expansion and visible conflicts.</p>
         <ul className="mt-3 mb-4 grid gap-2 sm:grid-cols-3">
           {protocolLegend.map(item => (
             <li key={item.text} className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
@@ -539,7 +502,7 @@ export function PrototypeCTA() {
       </div>
       <div className="mt-6 grid sm:grid-cols-2 gap-x-6 gap-y-3">
         {prototype.bullets.map(bullet => (
-          <div key={bullet} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 sm:whitespace-nowrap">
+          <div key={bullet} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
             {bullet}
           </div>

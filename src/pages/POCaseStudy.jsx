@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { POCaseStudyLayout } from '../components/po-case-study'
 import { poCaseStudies } from '../data/poCaseStudies'
 
-function POCaseStudy({ slug: slugProp, showGuidance = false, extras, designs, heroVisual }) {
+function POCaseStudy({ slug: slugProp, showGuidance = false, extras, designs, heroVisual, hero, sectionContent }) {
   const params = useParams()
   const study = poCaseStudies[slugProp ?? params.slug]
 
@@ -15,7 +15,7 @@ function POCaseStudy({ slug: slugProp, showGuidance = false, extras, designs, he
     )
   }
 
-  return <POCaseStudyLayout study={study} showGuidance={showGuidance} extras={extras} designs={designs} heroVisual={heroVisual} />
+  return <POCaseStudyLayout study={study} showGuidance={showGuidance} extras={extras} designs={designs} heroVisual={heroVisual} hero={hero} sectionContent={sectionContent} />
 }
 
 export default POCaseStudy

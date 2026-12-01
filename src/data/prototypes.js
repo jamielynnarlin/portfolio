@@ -1,4 +1,18 @@
+import { aiIntake } from './po-case-studies/aiIntake'
+
 export const prototypes = [
+  {
+    id: "idea-pipeline",
+    title: aiIntake.title,
+    subtitle: "Idea Intake and Prioritization",
+    description: "Explore idea intake, meeting transcripts, a priority matrix, and the delivery handoff.",
+    caseStudySlug: "ai-intake-prioritization",
+    caseStudyTitle: aiIntake.title,
+    thumbnail: import.meta.env.BASE_URL + "images/idea-pipeline/prototype-dashboard-current.png",
+    tags: ["Desktop App", "Prioritization", "UX"],
+    isDesktop: true,
+    isIntake: true,
+  },
   {
     id: "mobile-task-tracker",
     title: "Event Staffing App",
@@ -73,24 +87,24 @@ export const prototypes = [
   },
   {
     id: "ediscovery-ai",
-    title: "AI-Assisted eDiscovery",
+    title: "AI Document Review",
     subtitle: "Intelligent Document Review Platform",
-    description: "Explore how AI transforms document review with natural language protocol building, citation-led analysis, and automated privilege logging.",
+    description: "Explore AI-assisted document review with natural-language protocols, source-linked analysis, quality control, and human-confirmed privilege decisions.",
     caseStudySlug: "llm-integration-strategy",
-    caseStudyTitle: "AI-Powered eDiscovery Review",
+    caseStudyTitle: "AI Document Review",
     thumbnail: import.meta.env.BASE_URL + "images/case-studies/ediscovery-hero.jpg",
     tags: ["Desktop App", "AI/ML", "Legal Tech", "Document Review"],
     isDesktop: true,
     isEDiscovery: true,
     prototype: {
-      title: "eDiscovery AI Platform",
+      title: "AI Document Review",
       description: "Navigate through the AI-assisted document review workflow with 2026-ready features",
       screens: [
         { id: "eca", label: "Case Assessment", description: "Concept map visualization, entity extraction, and sentiment analysis" },
         { id: "protocol", label: "Protocol Builder", description: "Write natural language review instructions or load a template" },
         { id: "params", label: "Review Parameters", description: "Configure confidence thresholds, prioritization, dedup, and reviewer routing" },
-        { id: "subset", label: "Subset Test", description: "Validate protocol on a 1,000-document sample before full review" },
-        { id: "results", label: "Review Results", description: "Full corpus results with relevance scores, findings, and AI rationale" }
+        { id: "subset", label: "Subset Test", description: "Validate protocol quality with labeled-document agreement and missed-review checks" },
+        { id: "results", label: "Review Results", description: "Full corpus results, privilege and redaction decisions, and an evidence chronology" }
       ]
     }
   },
@@ -120,17 +134,17 @@ export const prototypes = [
   },
   {
     id: "investigation-platform",
-    title: "AI Investigation Platform",
+    title: "AI Investigation Search",
     subtitle: "NLP-Powered Document Search & Verification",
     description: "Explore how AI transforms corporate investigations with natural language search, automated source verification, and slide-out citation inspection.",
     caseStudySlug: "enterprise-designops-transformation",
-    caseStudyTitle: "AI Investigation Platform",
+    caseStudyTitle: "AI Investigation Search",
     thumbnail: import.meta.env.BASE_URL + "images/case-studies/ediscovery-hero.jpg",
     tags: ["Desktop App", "AI/ML", "Legal Tech", "NLP Search"],
     isDesktop: true,
     isInvestigation: true,
     prototype: {
-      title: "Investigate.ai Platform",
+      title: "AI Investigation Search",
       description: "Navigate through the AI-powered investigation workflow - from search to source verification",
       screens: [
         { id: "search", label: "AI Search", description: "Natural language search interface with example queries and case context" },

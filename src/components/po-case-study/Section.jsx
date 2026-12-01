@@ -40,9 +40,11 @@ export function Section({ section, showGuidance = false, children }) {
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.5, ease: 'easeOut' }}
     >
-      <h2 className="font-display text-3xl md:text-4xl text-navy-900 dark:text-white uppercase tracking-wide mb-6">
-        {section.title}
-      </h2>
+      {section.title && (
+        <h2 className="font-display text-3xl md:text-4xl text-navy-900 dark:text-white uppercase tracking-wide mb-6">
+          {section.title}
+        </h2>
+      )}
       {showGuidance && <GuidanceNote section={section} />}
       {children}
     </motion.section>

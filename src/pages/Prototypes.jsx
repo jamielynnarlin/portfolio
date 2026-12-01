@@ -66,6 +66,11 @@ function PrototypeCard({ prototype }) {
   const isMobile = !prototype.isDesktop
 
   const getPreview = () => {
+    if (prototype.isIntake) return (
+      <div className="h-full bg-slate-50 p-4">
+        <img src={prototype.thumbnail} alt={`${prototype.title} priority matrix and ranked idea dashboard`} className="h-full w-full rounded-lg border border-slate-200 object-cover object-top shadow-sm" />
+      </div>
+    )
     if (isMobile) return <MobilePreview />
     if (prototype.isRestaurantDashboard) return <RestaurantPreview />
     if (prototype.isInvestigation) return <InvestigationPreview />

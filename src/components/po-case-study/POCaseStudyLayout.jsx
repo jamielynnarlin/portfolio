@@ -47,7 +47,7 @@ const sectionRenderers = {
     </>
   ),
   'actual-problem': study => <RootCause {...study.actualProblem} />,
-  decisions: (study, designs) => <DecisionChains decisions={study.decisions} designs={designs} />,
+  decisions: (study, designs) => <DecisionChains decisions={study.decisions} designs={designs} designsInitiallyOpen={!study.collapseDecisionDesigns} />,
   engineering: study => <TitledList items={study.engineering} columns={study.engineering.length === 3 ? 3 : 2} />,
   outcomes: study => (
     <>
@@ -130,6 +130,31 @@ function Hero({ study, visual }) {
             {study.title}
           </h1>
           <p className={`mt-3 text-xl max-w-3xl ${dark ? 'text-gray-200' : 'text-gray-600 dark:text-gray-300'}`}>{study.subtitle}</p>
+          {study.heroArtifacts && (
+            <div role="group" aria-label="Project overview" className={`mt-6 ${dark ? 'text-white' : 'text-gray-900 dark:text-white'}`}>
+              <p className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600 dark:text-gray-300'}`}>{study.meta.role} <span aria-hidden="true">·</span> {study.meta.timeframe}</p>
+              <dl aria-label="Measured outcomes" className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-6 sm:grid-cols-4 ${dark ? 'border-white/25' : 'border-gray-200 dark:border-gray-700'}`}>
+                {study.outcomes.scorecard.map(row => (
+                  <div key={row.label} className="min-w-0">
+                    <dt className="sr-only">{row.label}</dt>
+                    <dd>
+                      <span className={`block text-4xl md:text-5xl font-semibold tracking-tight ${dark ? 'text-primary-300' : 'text-primary-700 dark:text-primary-300'}`}>{row.hero.value}</span>
+                      <span className={`mt-1 block text-sm leading-snug ${dark ? 'text-gray-200' : 'text-gray-600 dark:text-gray-300'}`}>{row.hero.label}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <dl className={`mt-6 grid gap-3 text-sm sm:grid-cols-2 ${dark ? 'text-gray-200' : 'text-gray-700 dark:text-gray-300'}`}>
+                <div><dt className="font-semibold">Team</dt><dd>{study.meta.team}</dd></div>
+                <div><dt className="font-semibold">Key artifacts</dt><dd>{study.heroArtifacts}</dd></div>
+              </dl>
+            </div>
+          )}
+          {study.status && (
+            <p className="mt-5 inline-block rounded-full border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900 px-4 py-2 text-sm font-medium text-primary-800 dark:text-primary-200">
+              {study.status}
+            </p>
+          )}
           {study.links?.length > 0 && (
             <div className="mt-6 flex flex-wrap gap-3">
               {study.links.map(link => (
@@ -139,7 +164,7 @@ function Hero({ study, visual }) {
               ))}
             </div>
           )}
-          {metaItems.length > 0 && (
+          {!study.heroArtifacts && metaItems.length > 0 && (
             <dl className={`mt-10 grid grid-cols-2 gap-6 ${visual ? 'sm:grid-cols-3' : 'md:grid-cols-4'}`}>
               {metaItems.map(([term, value]) => (
                 <div key={term}>
@@ -160,7 +185,7 @@ function TableOfContents({ active, sections }) {
   return (
     <nav aria-label="Case study sections" className="hidden lg:block sticky top-28 self-start">
       <ol className="space-y-1 border-l border-gray-200 dark:border-gray-800">
-        {sections.map(section => (
+        {sections.filter(section => section.title).map(section => (
           <li key={section.id}>
             <a
               href={`#${section.id}`}
@@ -192,19 +217,32 @@ function TableOfContents({ active, sections }) {
 // the narrative: `extras` maps a section id to a node rendered after that
 // section's content, `designs` maps a decision's `design` key to the screen
 // or demo shown in its decision chain, and `heroVisual` shows beside the title.
-export function POCaseStudyLayout({ study, showGuidance = false, extras = {}, designs = {}, heroVisual }) {
-  const visibleSections = poSections.filter(section => section.id !== 'product-management' || study.productManagement?.length)
+export function POCaseStudyLayout({ study, showGuidance = false, extras = {}, designs = {}, heroVisual, hero, sectionContent = {} }) {
+  const visibleSections = study.sections ?? poSections.filter(section => section.id !== 'product-management' || study.productManagement?.length)
   const active = useActiveSection(visibleSections.map(section => section.id))
+
+  useEffect(() => {
+    if (!study.description) return
+    const previousTitle = document.title
+    const description = document.querySelector('meta[name="description"]')
+    const previousDescription = description?.getAttribute('content')
+    document.title = `${study.title} | Jamie Arlin`
+    description?.setAttribute('content', study.description)
+    return () => {
+      document.title = previousTitle
+      if (description && previousDescription !== null) description.setAttribute('content', previousDescription)
+    }
+  }, [study])
 
   return (
     <article className="bg-white dark:bg-gray-900">
-      <Hero study={study} visual={heroVisual} />
+      {hero ?? <Hero study={study} visual={heroVisual} />}
       <div className="max-w-7xl mx-auto px-4 py-16 grid lg:grid-cols-[14rem_1fr] gap-12">
         <TableOfContents active={active} sections={visibleSections} />
         <div className="max-w-3xl min-w-0">
           {visibleSections.map(section => (
             <Section key={section.id} section={section} showGuidance={showGuidance}>
-              {sectionRenderers[section.id]?.(study, designs) ?? null}
+              {sectionContent[section.id] ?? sectionRenderers[section.id]?.(study, designs) ?? null}
               {extras[section.id] && <div className="mt-10">{extras[section.id]}</div>}
             </Section>
           ))}

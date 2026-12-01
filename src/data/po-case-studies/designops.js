@@ -2,8 +2,9 @@
 // Source: src/data/caseStudies.js and the legacy DesignOpsCaseStudy page.
 export const designOps = {
   slug: 'enterprise-designops-transformation',
-  title: 'AI Investigation Platform',
+  title: 'AI Investigation Search',
   subtitle: 'Aligning agency, engineering, and product teams around an AI-powered document intelligence platform.',
+  description: 'Leading UX and DesignOps delivery for an AI-powered investigation search platform.',
   meta: {
     role: 'Director of UX',
     timeframe: '4 months',

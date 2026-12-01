@@ -204,6 +204,7 @@ function Sidebar({ activeTab, onTabChange, collapsed, onToggleCollapse, chatOpen
 
 // ─── Header ────────────────────────────────────────────────────────────────────
 function DashHeader({ location, onLocationChange }) {
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   return (
     <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: theme.border }}>
       <div className="flex items-center gap-4">
@@ -220,10 +221,11 @@ function DashHeader({ location, onLocationChange }) {
       </div>
       <div className="flex items-center gap-3">
         <div className="relative">
-          <button className="w-9 h-9 rounded-lg bg-stone-100 flex items-center justify-center hover:bg-stone-200 transition-colors">
+          <button aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(!notificationsOpen)} className="w-9 h-9 rounded-lg bg-stone-100 flex items-center justify-center hover:bg-stone-200 transition-colors">
             <span className="text-sm">🔔</span>
           </button>
           <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] text-white flex items-center justify-center font-bold">3</div>
+          {notificationsOpen && <div className="absolute right-0 top-full z-30 w-72 rounded-lg border border-stone-200 bg-white p-3 shadow-lg">{notifications.map(item => <p key={item.id} className="py-2 text-xs text-stone-700">{item.title}</p>)}</div>}
         </div>
         <div className="text-xs text-stone-400">Last updated: 2 min ago</div>
       </div>
@@ -232,9 +234,12 @@ function DashHeader({ location, onLocationChange }) {
 }
 
 // ─── Overview Tab ──────────────────────────────────────────────────────────────
-function OverviewTab({ location }) {
+function OverviewTab({ location, onNavigate }) {
   const data = stats[location]
   const [dismissedNotifs, setDismissedNotifs] = useState([])
+  const [periodSelection, setPeriod] = useState('30D')
+  const volume = [40, 55, 45, 65, 50, 70, 80, 60, 75, 90, 85, 95, 70, 80, 65, 75, 85, 90, 80, 95, 88, 92, 78, 85, 90, 95, 88, 92, 98, 100]
+  const chartData = periodSelection === '7D' ? volume.slice(-7) : periodSelection === '90D' ? [...volume, ...volume, ...volume] : volume
 
   return (
     <div className="p-6 space-y-6 overflow-y-auto h-full">
@@ -302,23 +307,23 @@ function OverviewTab({ location }) {
           <div className="flex items-center justify-between mb-4">
             <div>
               <p className="text-sm font-medium text-stone-800">Diner Volume</p>
-              <p className="text-xs text-stone-400">Last 30 days</p>
+              <p className="text-xs text-stone-400">Last {periodSelection.slice(0, -1)} days</p>
             </div>
             <div className="flex gap-1">
               {['7D', '30D', '90D'].map(period => (
-                <button key={period} className={`text-[10px] px-2 py-1 rounded ${
-                  period === '30D' ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                <button key={period} aria-pressed={period === periodSelection} onClick={() => setPeriod(period)} className={`text-[10px] px-2 py-1 rounded ${
+                  period === periodSelection ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
                 }`}>{period}</button>
               ))}
             </div>
           </div>
           <MiniBarChart
-            data={[40, 55, 45, 65, 50, 70, 80, 60, 75, 90, 85, 95, 70, 80, 65, 75, 85, 90, 80, 95, 88, 92, 78, 85, 90, 95, 88, 92, 98, 100]}
+            data={chartData}
             height={100}
           />
           <div className="flex justify-between text-[10px] text-stone-400 mt-2">
-            <span>Apr 1</span>
-            <span>Apr 30</span>
+            <span>{periodSelection.slice(0, -1)} days ago</span>
+            <span>Today</span>
           </div>
         </div>
 
@@ -331,7 +336,7 @@ function OverviewTab({ location }) {
               { label: 'Update specials', count: 'Last: 3 days ago', color: 'bg-blue-500' },
               { label: 'View funding offer', count: '$25K available', color: 'bg-emerald-500' },
             ].map((action, i) => (
-              <button key={i} className="w-full flex items-center gap-3 p-3 rounded-lg bg-stone-50 hover:bg-stone-100 transition-colors text-left group">
+              <button key={i} onClick={() => onNavigate(['reviews', 'events', 'funding'][i])} className="w-full flex items-center gap-3 p-3 rounded-lg bg-stone-50 hover:bg-stone-100 transition-colors text-left group">
                 <div className={`w-2 h-2 rounded-full ${action.color}`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-stone-700 group-hover:text-stone-900">{action.label}</p>
@@ -367,16 +372,15 @@ function OverviewTab({ location }) {
 }
 
 // ─── Reviews Tab ───────────────────────────────────────────────────────────────
-function ReviewsTab({ location }) {
+function ReviewsTab({ location, replies, setReplies }) {
   const [filter, setFilter] = useState('all')
   const [replyingTo, setReplyingTo] = useState(null)
   const [replyText, setReplyText] = useState('')
-  const [repliedIds, setRepliedIds] = useState([3, 5])
   const [aiDraft, setAiDraft] = useState(null)
 
   const filteredReviews = reviews.filter(r => {
     if (location !== 'All Locations' && r.location !== location) return false
-    if (filter === 'needs-reply') return !repliedIds.includes(r.id)
+    if (filter === 'needs-reply') return !(r.id in replies)
     if (filter === 'negative') return r.rating <= 3
     return true
   })
@@ -391,7 +395,8 @@ function ReviewsTab({ location }) {
   }
 
   const handleReply = (reviewId) => {
-    setRepliedIds(prev => [...prev, reviewId])
+    if (!replyText.trim()) return
+    setReplies(prev => ({ ...prev, [reviewId]: replyText.trim() }))
     setReplyingTo(null)
     setReplyText('')
     setAiDraft(null)
@@ -458,15 +463,16 @@ function ReviewsTab({ location }) {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] text-stone-400">{review.date}</span>
-                {repliedIds.includes(review.id) && (
+                {review.id in replies && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">Replied</span>
                 )}
               </div>
             </div>
 
             <p className="text-sm text-stone-600 leading-relaxed mb-3">{review.text}</p>
+            {replies[review.id] && <p className="text-xs text-stone-600 mb-3">Your reply: {replies[review.id]}</p>}
 
-            {!repliedIds.includes(review.id) && (
+            {!(review.id in replies) && (
               <div className="flex gap-2">
                 <button
                   onClick={() => { setReplyingTo(review.id); setAiDraft(null); setReplyText(''); }}
@@ -515,9 +521,10 @@ function ReviewsTab({ location }) {
                       </button>
                       <button
                         onClick={() => handleReply(review.id)}
+                        disabled={!replyText.trim()}
                         className="text-xs px-4 py-1.5 rounded-lg bg-stone-800 text-white hover:bg-stone-700 font-medium"
                       >
-                        Send Reply
+                        Save reply (demo)
                       </button>
                     </div>
                   </div>
@@ -533,17 +540,19 @@ function ReviewsTab({ location }) {
 
 // ─── Analytics Tab ─────────────────────────────────────────────────────────────
 function AnalyticsTab({ location }) {
+  const [selectedPeriod, setPeriod] = useState('Month')
+  const factor = { Week: 0.25, Month: 1, Quarter: 3 }[selectedPeriod]
   return (
     <div className="p-6 space-y-6 overflow-y-auto h-full">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-stone-800">Analytics</h2>
-          <p className="text-xs text-stone-500">Performance metrics and trends</p>
+          <p className="text-xs text-stone-500">Performance metrics and trends - {selectedPeriod.toLowerCase()} view</p>
         </div>
         <div className="flex gap-1 bg-stone-100 rounded-lg p-1">
           {['Week', 'Month', 'Quarter'].map(period => (
-            <button key={period} className={`text-[11px] px-3 py-1.5 rounded-md ${
-              period === 'Month' ? 'bg-white text-stone-800 shadow-sm font-medium' : 'text-stone-500'
+            <button key={period} aria-pressed={period === selectedPeriod} onClick={() => setPeriod(period)} className={`text-[11px] px-3 py-1.5 rounded-md ${
+              period === selectedPeriod ? 'bg-white text-stone-800 shadow-sm font-medium' : 'text-stone-500'
             }`}>{period}</button>
           ))}
         </div>
@@ -562,7 +571,7 @@ function AnalyticsTab({ location }) {
               <div key={i}>
                 <div className="flex justify-between text-xs mb-1.5">
                   <span className="text-stone-700 font-medium">{item.loc}</span>
-                  <span className="text-stone-500">{item.amount} ({item.pct}%)</span>
+                  <span className="text-stone-500">${(parseFloat(item.amount.slice(1)) * factor).toFixed(1)}K ({item.pct}%)</span>
                 </div>
                 <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
                   <div className={`h-full bg-gradient-to-r ${item.color} rounded-full`} style={{ width: `${item.pct}%` }} />
@@ -588,7 +597,7 @@ function AnalyticsTab({ location }) {
                 <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
                   <div className="h-full bg-amber-400 rounded-full" style={{ width: `${item.pct}%` }} />
                 </div>
-                <span className="text-[10px] text-stone-400 w-8 text-right">{item.count}</span>
+                <span className="text-[10px] text-stone-400 w-8 text-right">{Math.round(item.count * factor)}</span>
               </div>
             ))}
           </div>
@@ -650,7 +659,18 @@ function AnalyticsTab({ location }) {
 }
 
 // ─── Events Tab ────────────────────────────────────────────────────────────────
-function EventsTab() {
+function EventsTab({ eventList, setEventList }) {
+  const [draft, setDraft] = useState(null)
+  const [analyticsId, setAnalyticsId] = useState(null)
+  function save(event) {
+    event.preventDefault()
+    const name = draft.name.trim()
+    if (!name) return
+    setEventList(current => draft.id
+      ? current.map(item => item.id === draft.id ? { ...item, ...draft, name } : item)
+      : [...current, { ...draft, id: crypto.randomUUID(), name, status: 'draft', diners: 0 }])
+    setDraft(null)
+  }
   return (
     <div className="p-6 space-y-6 overflow-y-auto h-full">
       <div className="flex items-center justify-between">
@@ -658,13 +678,20 @@ function EventsTab() {
           <h2 className="text-lg font-semibold text-stone-800">Events & Specials</h2>
           <p className="text-xs text-stone-500">Manage your dining promotions across locations</p>
         </div>
-        <button className="text-xs px-4 py-2 rounded-lg bg-stone-800 text-white hover:bg-stone-700 font-medium">
+        <button onClick={() => setDraft({ name: '', location: 'All', nextDate: 'TBD' })} className="text-xs px-4 py-2 rounded-lg bg-stone-800 text-white hover:bg-stone-700 font-medium">
           + New Event
         </button>
       </div>
 
+      {draft && <form onSubmit={save} className="bg-white rounded-xl p-5 border border-stone-200 space-y-3">
+        <h3 className="font-semibold">{draft.id ? 'Edit event' : 'New event'}</h3>
+        <label className="block text-sm">Event name<input required value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} className="block w-full border rounded p-2" /></label>
+        <label className="block text-sm">Location<select value={draft.location} onChange={event => setDraft({ ...draft, location: event.target.value })} className="block w-full border rounded p-2">{['All', 'Downtown', 'Midtown', 'Westside'].map(item => <option key={item}>{item}</option>)}</select></label>
+        <label className="block text-sm">Next date<input required value={draft.nextDate} onChange={event => setDraft({ ...draft, nextDate: event.target.value })} className="block w-full border rounded p-2" /></label>
+        <div className="flex gap-3"><button className="px-3 py-2 bg-stone-800 text-white rounded">Save event</button><button type="button" onClick={() => setDraft(null)} className="px-3 py-2 text-stone-700">Cancel</button></div>
+      </form>}
       <div className="grid grid-cols-2 gap-4">
-        {events.map(evt => (
+        {eventList.map(evt => (
           <div key={evt.id} className="bg-white rounded-xl p-5 border border-stone-200 hover:shadow-sm transition-shadow">
             <div className="flex items-start justify-between mb-3">
               <div>
@@ -684,9 +711,10 @@ function EventsTab() {
               {evt.diners > 0 && <span>👥 {evt.diners} avg diners</span>}
             </div>
             <div className="flex gap-2 mt-3">
-              <button className="text-[11px] px-3 py-1.5 rounded-lg bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium">Edit</button>
-              <button className="text-[11px] px-3 py-1.5 rounded-lg bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium">Analytics</button>
+              <button onClick={() => setDraft({ ...evt })} className="text-[11px] px-3 py-1.5 rounded-lg bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium">Edit</button>
+              <button aria-expanded={analyticsId === evt.id} onClick={() => setAnalyticsId(analyticsId === evt.id ? null : evt.id)} className="text-[11px] px-3 py-1.5 rounded-lg bg-stone-100 text-stone-600 hover:bg-stone-200 font-medium">Analytics</button>
             </div>
+            {analyticsId === evt.id && <p className="mt-3 text-xs text-stone-600">{evt.diners ? `Average attendance: ${evt.diners} diners.` : 'No attendance recorded yet.'}</p>}
           </div>
         ))}
       </div>
@@ -700,7 +728,7 @@ function EventsTab() {
             <p className="text-xs text-amber-700 mt-1 leading-relaxed">
               Based on your diner data, Tuesdays have the lowest traffic across all locations (avg 38% capacity). Consider launching a "Taco Tuesday" or themed special to boost midweek volume. Similar restaurants saw 25% lifts with Tuesday promotions.
             </p>
-            <button className="text-xs text-amber-800 font-medium mt-2 hover:underline">Create Event from Suggestion →</button>
+            <button onClick={() => setDraft({ name: 'Taco Tuesday', location: 'All', nextDate: 'Tuesday' })} className="text-xs text-amber-800 font-medium mt-2 hover:underline">Create Event from Suggestion →</button>
           </div>
         </div>
       </div>
@@ -709,7 +737,7 @@ function EventsTab() {
 }
 
 // ─── Funding Tab ───────────────────────────────────────────────────────────────
-function FundingTab() {
+function FundingTab({ applicationStarted, setApplicationStarted }) {
   return (
     <div className="p-6 space-y-6 overflow-y-auto h-full">
       <div>
@@ -736,9 +764,10 @@ function FundingTab() {
                 </div>
               ))}
             </div>
-            <button className="mt-4 text-sm px-5 py-2.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-medium transition-colors">
-              Apply for Funding
+            <button onClick={() => setApplicationStarted(true)} disabled={applicationStarted} className="mt-4 text-sm px-5 py-2.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-medium transition-colors">
+              {applicationStarted ? 'Application started' : 'Start funding application'}
             </button>
+            {applicationStarted && <p role="status" className="mt-2 text-sm text-emerald-800">Demo application started locally. No funding request was sent.</p>}
           </div>
         </div>
       </div>
@@ -793,15 +822,8 @@ function AIChatPanel({ onClose }) {
     setInput('')
     setIsTyping(true)
 
-    const lowerQuery = query.toLowerCase()
-    let response = 'I can help with that! Based on your current data, let me pull together some insights. Try asking about specific locations, review trends, revenue comparisons, or what to focus on today.'
-
-    for (const [key, val] of Object.entries(aiResponses)) {
-      if (lowerQuery.includes(key) || key.split(' ').filter(w => w.length > 3).some(w => lowerQuery.includes(w))) {
-        response = val
-        break
-      }
-    }
+    const normalizedQuery = query.toLowerCase().replace(/[?!.,]/g, '').trim()
+    const response = aiResponses[normalizedQuery] || 'This demo has no prepared answer for that question. Try one of the suggested questions.'
 
     setTimeout(() => {
       setIsTyping(false)
@@ -908,6 +930,9 @@ export default function RestaurantDashboardApp({ currentScreen, onScreenChange }
   const [location, setLocation] = useState('All Locations')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [eventList, setEventList] = useState(() => events.map(event => ({ ...event })))
+  const [replies, setReplies] = useState({ 3: '', 5: '' })
+  const [applicationStarted, setApplicationStarted] = useState(false)
 
   // Sync with external screen navigation if provided
   useEffect(() => {
@@ -923,6 +948,7 @@ export default function RestaurantDashboardApp({ currentScreen, onScreenChange }
 
   const handleTabChange = (tab) => {
     setActiveTab(tab)
+    setChatOpen(false)
     if (onScreenChange) {
       const tabs = ['overview', 'reviews', 'analytics', 'events', 'funding', 'ai']
       onScreenChange(tabs.indexOf(tab))
@@ -930,7 +956,9 @@ export default function RestaurantDashboardApp({ currentScreen, onScreenChange }
   }
 
   const handleToggleChat = () => {
-    setChatOpen(prev => !prev)
+    const next = !chatOpen
+    setChatOpen(next)
+    if (onScreenChange) onScreenChange(next ? 5 : ['overview', 'reviews', 'analytics', 'events', 'funding'].indexOf(activeTab))
   }
 
   return (
@@ -955,15 +983,15 @@ export default function RestaurantDashboardApp({ currentScreen, onScreenChange }
               transition={{ duration: 0.2 }}
               className="h-full"
             >
-              {activeTab === 'overview' && <OverviewTab location={location} />}
-              {activeTab === 'reviews' && <ReviewsTab location={location} />}
+              {activeTab === 'overview' && <OverviewTab location={location} onNavigate={handleTabChange} />}
+              {activeTab === 'reviews' && <ReviewsTab location={location} replies={replies} setReplies={setReplies} />}
               {activeTab === 'analytics' && <AnalyticsTab location={location} />}
-              {activeTab === 'events' && <EventsTab />}
-              {activeTab === 'funding' && <FundingTab />}
+              {activeTab === 'events' && <EventsTab eventList={eventList} setEventList={setEventList} />}
+              {activeTab === 'funding' && <FundingTab applicationStarted={applicationStarted} setApplicationStarted={setApplicationStarted} />}
             </motion.div>
           </AnimatePresence>
           <AnimatePresence>
-            {chatOpen && <AIChatPanel onClose={() => setChatOpen(false)} />}
+            {chatOpen && <AIChatPanel onClose={handleToggleChat} />}
           </AnimatePresence>
         </div>
       </div>

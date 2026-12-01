@@ -1,4 +1,4 @@
-import { motion, useMotionValue, useTransform, animate } from 'framer-motion'
+import { motion, useMotionValue, useTransform, useReducedMotion, animate } from 'framer-motion'
 import { useTheme } from '../context/ThemeContext'
 import { useEffect } from 'react'
 
@@ -243,6 +243,46 @@ const FolderCheckIcon = ({ x, y, color }) => (
     <polyline points="-3,0 -1,3 4,-2" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </g>
 )
+
+export function IdeaPipelineAnimation() {
+  const { darkMode: isDark } = useTheme()
+  const reduceMotion = useReducedMotion()
+  const color = isDark ? '#fbbf24' : '#b45309'
+  const iconColor = isDark ? '#fef3c7' : '#78350f'
+  const rowFill = isDark ? '#422006' : '#fffdf5'
+  const ideas = [
+    { score: 59, offset: 104, lineWidth: 49 },
+    { score: 92, offset: -52, lineWidth: 64 },
+    { score: 76, offset: -52, lineWidth: 56 },
+  ]
+
+  return (
+    <div className="w-full h-full" style={{ background: isDark ? '#292211' : '#fffbeb' }}>
+      <svg viewBox="0 0 430 242" className="w-full h-full" aria-hidden="true">
+        {[1, 2, 3].map((rank, index) => <g key={rank}>
+          <circle cx="68" cy={63 + index * 52} r="13" fill={rowFill} stroke={color} strokeWidth="1.5" />
+          <text x="68" y={67 + index * 52} textAnchor="middle" fill={iconColor} fontSize="12" fontWeight="600">{rank}</text>
+        </g>)}
+        {ideas.map((idea, index) => {
+          const rowY = 44 + index * 52
+          return <motion.g key={idea.score} data-score={idea.score}
+            initial={{ y: reduceMotion ? idea.offset : 0 }} whileInView={{ y: idea.offset }} viewport={{ once: true, amount: 0.3 }}
+            transition={{ delay: reduceMotion ? 0 : 1.5, duration: reduceMotion ? 0 : 0.7, ease: 'easeInOut' }}>
+            <rect x="90" y={rowY} width="250" height="38" rx="6" fill={rowFill} stroke={color} strokeWidth="1.5" />
+            <DocStackIcon x={110} y={rowY + 19} color={iconColor} />
+            <rect x="127" y={rowY + 13} width={idea.lineWidth} height="4" rx="2" fill={color} opacity="0.65" />
+            <rect x="127" y={rowY + 22} width="36" height="3" rx="1.5" fill={color} opacity="0.3" />
+            <rect x="215" y={rowY + 16} width="75" height="6" rx="3" fill={color} opacity="0.18" />
+            <motion.rect x="215" y={rowY + 16} height="6" rx="3" fill={color}
+              initial={{ width: reduceMotion ? idea.score * 0.75 : 0 }} whileInView={{ width: idea.score * 0.75 }} viewport={{ once: true, amount: 0.3 }}
+              transition={{ delay: reduceMotion ? 0 : 0.3, duration: reduceMotion ? 0 : 1 }} />
+            <text x="326" y={rowY + 23} textAnchor="end" fill={iconColor} fontSize="12" fontWeight="600">{idea.score}</text>
+          </motion.g>
+        })}
+      </svg>
+    </div>
+  )
+}
 
 
 // =====================================================================
