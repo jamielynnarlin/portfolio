@@ -35,7 +35,7 @@ export const projects = [
   {
     id: 3,
     title: "AI Document Review",
-    description: "AI review: 60% less time.",
+    description: "AI-assisted document review.",
     tags: ["Conversational UI", "LLM Integration", "Legal Tech"],
     category: "ai",
     liveUrl: null,
